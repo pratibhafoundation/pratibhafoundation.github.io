@@ -16,7 +16,8 @@ document.querySelectorAll('.hybrid-hero').forEach(root=>{
  const controls=root.querySelector('.hybrid-controls'),toggle=root.querySelector('.slider-toggle'),position=root.querySelector('.slide-position'),region=root.querySelector('.hero-copy');
  if(!slides.length||!controls)return;
  const motion=matchMedia('(prefers-reduced-motion: reduce)'),mobile=matchMedia('(max-width: 720px), (pointer: coarse)');
- let current=0,timer=null,paused=motion.matches||mobile.matches,hover=false,focused=false,touch=null;
+ let current=0,requested=0,requestVersion=0,timer=null,paused=motion.matches||mobile.matches,hover=false,focused=false,touch=null;
+ const preparations=new Map();
  const interval=Math.max(10000,Math.min(20000,Number(root.querySelector('.hero-slider').dataset.interval)||12000));
  const eligible=()=>tiles.map((t,i)=>!t.hidden?i:-1).filter(i=>i>=0);
  function stop(){if(timer!==null){clearTimeout(timer);timer=null;}}
@@ -28,17 +29,55 @@ document.querySelectorAll('.hybrid-hero').forEach(root=>{
    position.textContent=(index+1)+' / '+available.length;
    controls.hidden=available.length<2;
  }
- function show(i){
-   if(!eligible().includes(i))return;
-   current=i;
+ // Prime eligible photos at low priority; never fade into an undecoded image.
+ function prepare(i){
+   if(preparations.has(i))return preparations.get(i);
+   const slide=slides[i],image=slide.querySelector('img');
+   if(!image){slide.dataset.imageState='ready';return Promise.resolve();}
+   slide.dataset.imageState='loading';
+   if(image.hasAttribute('data-src')){
+     image.src=image.dataset.src;
+     image.removeAttribute('data-src');
+   }
+   const ready=image.decode().then(()=>{
+     slide.dataset.imageState='ready';
+   },()=>{
+     image.hidden=true;
+     slide.dataset.imageState='error';
+   });
+   preparations.set(i,ready);
+   return ready;
+ }
+ function commit(i){
+   const previous=current;
+   current=i;requested=i;
    messages.forEach((m,k)=>{m.classList.toggle('is-active',k===i);m.setAttribute('aria-hidden',String(k!==i));m.inert=k!==i;});
-   slides.forEach((s,k)=>{s.classList.toggle('is-active',k===i);s.setAttribute('aria-hidden',String(k!==i));});
+   // Only the incoming slide animates. Keep an opaque outgoing layer beneath it.
+   slides.forEach((s,k)=>{
+     s.classList.toggle('is-underlay',k===previous&&k!==i&&!s.hidden);
+     s.classList.toggle('is-active',k===i);
+     s.setAttribute('aria-hidden',String(k!==i));
+   });
    tiles.forEach((t,k)=>t.setAttribute('aria-current',String(k===i)));
-   const image=slides[i].querySelector('img[data-src]');
-   if(image){image.src=image.dataset.src;image.removeAttribute('data-src');}
    sync();
  }
- function step(dir){const available=eligible(),i=available.indexOf(current);if(available.length)show(available[(i+dir+available.length)%available.length]);}
+ function show(i){
+   if(!eligible().includes(i))return;
+   requested=i;
+   const version=++requestVersion;
+   if(i===current){sync();prepare(i);return;}
+   const slide=slides[i];
+   if(slide.dataset.imageState==='ready'||slide.dataset.imageState==='error'){
+     commit(i);return;
+   }
+   prepare(i).then(()=>{
+     if(version===requestVersion&&eligible().includes(i)){commit(i);schedule();}
+   });
+ }
+ function step(dir){
+   const available=eligible(),i=available.indexOf(requested);
+   if(available.length)show(available[((i<0?0:i)+dir+available.length)%available.length]);
+ }
  function schedule(){stop();if(!paused&&!hover&&!focused&&!document.hidden&&eligible().length>1)timer=setTimeout(()=>{step(1);schedule();},interval);}
  function manual(i){paused=true;show(i);schedule();}
  function manualStep(dir){paused=true;step(dir);schedule();}
@@ -53,7 +92,14 @@ document.querySelectorAll('.hybrid-hero').forEach(root=>{
      if(!available&&(messages[i].contains(document.activeElement)||t===document.activeElement))tiles[0].focus();
      t.hidden=messages[i].hidden=slides[i].hidden=!available;
    });
-   if(!eligible().includes(current))show(eligible()[0]);else sync();
+   const available=eligible();
+   if(!available.includes(requested)){requested=current;++requestVersion;}
+   // An expired campaign must not remain active while its replacement loads.
+   if(!available.includes(current)){
+     const first=available[0];
+     if(first!==undefined){++requestVersion;commit(first);prepare(first);}
+   }else sync();
+   available.forEach(prepare);
    schedule();
  }
  slides.forEach(s=>{const image=s.querySelector('img');if(image){const fail=()=>{image.hidden=true;};image.addEventListener('error',fail);if(image.hasAttribute('src')&&image.complete&&!image.naturalWidth)fail();}});

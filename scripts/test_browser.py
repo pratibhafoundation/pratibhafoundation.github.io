@@ -358,7 +358,9 @@ try:
                         frame=page.locator('.hero-slider').bounding_box()
                         tiles=page.locator('.slide-tile:visible')
                         for tile in tiles.all():
+                            target=tile.get_attribute('data-go')
                             tile.click()
+                            expect(page.locator('.hero-slide.is-active')).to_have_attribute('data-slide',target)
                             slide=page.locator('.hero-slide.is-active')
                             photo=slide.locator('img')
                             expect(photo).to_be_visible()
@@ -390,12 +392,49 @@ try:
         print(f'PASS: responsive footer and balanced heading rules; {len(wrap_audit)} residual single-word heading lines (see heading-wrap-audit.json)',flush=True)
 
         if worker in ('all','interactions'):
+            # Simulate an image whose decode is delayed. The old image must remain
+            # opaque until ready, and the new image fades ABOVE an opaque underlay.
+            ctx,page,errors=setup(browser,1440,900)
+            ctx.add_init_script("""(() => {
+                const decode=HTMLImageElement.prototype.decode;
+                let release;
+                const gate=new Promise(resolve=>{release=resolve});
+                window.releaseCarouselDecode=release;
+                HTMLImageElement.prototype.decode=function(){
+                    const result=decode.call(this);
+                    return this.closest('.hero-slide[data-slide="1"]') ? Promise.all([result,gate]).then(()=>{}) : result;
+                };
+            })()""")
+            page.goto(base,wait_until='load')
+            expect(page.locator('.hero-slide[data-slide="0"]')).to_have_attribute('data-image-state','ready')
+            expect(page.locator('.hero-slide[data-slide="1"]')).to_have_attribute('data-image-state','loading')
+            page.locator('.slide-tile[data-go="1"]').click()
+            expect(page.locator('.hero-slide.is-active')).to_have_attribute('data-slide','0')
+            expect(page.locator('.hero-slide.is-active')).to_have_css('opacity','1')
+            # A newer selection cancels a pending request; late decode cannot
+            # unexpectedly switch the selected message or photo.
+            page.locator('.slide-tile[data-go="2"]').click()
+            expect(page.locator('.hero-slide.is-active')).to_have_attribute('data-slide','2')
+            page.evaluate('window.releaseCarouselDecode()')
+            expect(page.locator('.hero-slide[data-slide="1"]')).to_have_attribute('data-image-state','ready')
+            expect(page.locator('.hero-slide.is-active')).to_have_attribute('data-slide','2')
+            page.locator('.slide-tile[data-go="1"]').click()
+            expect(page.locator('.hero-slide.is-active')).to_have_attribute('data-slide','1')
+            expect(page.locator('.hero-slide.is-underlay')).to_have_attribute('data-slide','2')
+            assert page.locator('.hero-slide.is-underlay').evaluate("s=>getComputedStyle(s).opacity==='1'&&getComputedStyle(s).visibility==='visible'&&s.getAttribute('aria-hidden')==='true'")
+            assert page.locator('.hero-slide.is-active').evaluate("s=>parseInt(getComputedStyle(s).zIndex)>parseInt(getComputedStyle(s.parentElement.querySelector('.is-underlay')).zIndex)")
+            expect(page.locator('.hero-slide.is-active')).to_have_css('opacity','1')
+            assert not errors,errors
+            ctx.close()
+            print('PASS: decoded image handoff, opaque underlay, and stale selection cancellation')
             # Slider: desktop rotation, paired text/image, persistent pause on manual selection.
             ctx,page,errors=setup(browser,1440,900)
             page.clock.install()
             page.goto(base,wait_until='load')
             page.mouse.move(2,2)
             expect(page.locator('.hybrid-controls')).to_be_visible()
+            for slide in page.locator('.hero-slide:not([hidden])').all():
+                expect(slide).to_have_attribute('data-image-state',__import__('re').compile('ready|error'))
             first=active(page)
             interval=int(page.locator('.hero-slider').get_attribute('data-interval'))
             assert 10000<=interval<=20000
@@ -634,6 +673,7 @@ try:
             first=active(page)
             page.clock.fast_forward(25000)
             assert active(page)==first
+            expect(page.locator('.hero-slide[data-slide="1"]')).to_have_attribute('data-image-state',__import__('re').compile('ready|error'))
             page.locator('.hybrid-hero').evaluate("""el=>{for(const [type,x,y] of [['touchstart',260,200],['touchend',90,205]]){const event=new Event(type,{bubbles:true});Object.defineProperty(event,'changedTouches',{value:[{clientX:x,clientY:y}]});el.dispatchEvent(event);}}""")
             assert active(page)!=first
             expect(page.locator('.slide-message.is-active')).to_have_attribute('data-message',active(page))

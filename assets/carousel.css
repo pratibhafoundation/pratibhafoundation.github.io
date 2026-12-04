@@ -10,8 +10,11 @@ body[data-theme="editorial"] .hybrid-hero .slide-message h2{color:#fff}
 body[data-theme] .hybrid-hero .slide-message .eyebrow,body[data-theme] .hybrid-hero .slide-message p,body[data-theme] .hybrid-hero .slide-message .actions{display:flex;grid-column:auto;grid-row:auto}
 body[data-theme] .hybrid-hero .slide-message p{display:block;margin:18px 0 24px;max-width:54ch;line-height:1.7}
 body[data-theme] .hybrid-hero .hero-slider{touch-action:pan-y}
-body[data-theme] .hybrid-hero .hero-slide{transition:opacity .35s ease,visibility 0s linear .35s}
-body[data-theme] .hybrid-hero .hero-slide.is-active{transition:opacity .35s ease}
+/* Fade only the new, decoded photo over an opaque previous slide.
+   Avoid the background flash caused by two simultaneous opacity fades. */
+body[data-theme] .hybrid-hero .hero-slide{z-index:0;background:var(--cream);opacity:0;visibility:hidden;transition:none}
+body[data-theme] .hybrid-hero .hero-slide.is-underlay{z-index:1;opacity:1;visibility:visible;pointer-events:none;transition:none}
+body[data-theme] .hybrid-hero .hero-slide.is-active{z-index:2;opacity:1;visibility:visible;transition:opacity .45s ease-in-out}
 /* The image and caption occupy separate rows; the caption never covers the photo.
    Fixed frame height prevents carousel jumps while contain preserves CMS image ratios. */
 body[data-theme] .hybrid-hero .hero-slide{display:grid;grid-template-rows:minmax(0,1fr) auto}
@@ -54,7 +57,7 @@ body[data-theme="editorial"] .home-purpose p{color:var(--ink)}
  body[data-theme] .slide-tile{padding:9px 10px;min-height:66px}
  body[data-theme] .home-purpose{padding-block:18px}
 }
-@media(prefers-reduced-motion:reduce){body[data-theme] .hybrid-hero .slide-message,body[data-theme] .hybrid-hero .hero-slide{transition:none!important}}
+@media(prefers-reduced-motion:reduce){body[data-theme] .hybrid-hero .slide-message,body[data-theme] .hybrid-hero .hero-slide{transition:none!important}body[data-theme] .hybrid-hero .hero-slide.is-underlay{visibility:hidden}}
 
 /* Approved world-map watermark: Editorial homepage hero only.
    Background paints below all content; no overlay captures pointer/focus,
