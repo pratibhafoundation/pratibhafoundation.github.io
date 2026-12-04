@@ -31,8 +31,8 @@ print(f'PASS: {len(pages)} pages; internal links/assets, headings, IDs, alt attr
 
 home=json.loads((R/'content/home.json').read_text());page=(D/'index.html').read_text()
 assert 'class="hero-photo hero-slider"' in page
-try: expected=max(10000,min(20000,int(home.get('slider_seconds',12))*1000))
-except (TypeError,ValueError): expected=12000
+try: expected=max(5000,min(20000,int(home.get('slider_seconds',5))*1000))
+except (TypeError,ValueError): expected=5000
 assert f'data-interval="{expected}"' in page
 n=page.count('data-slide="')
 assert n>=3

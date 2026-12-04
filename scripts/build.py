@@ -164,8 +164,8 @@ def homepage_slides(base):
     return result
 def hero_slider(base):
     slides=homepage_slides(base)
-    try: interval=max(10000,min(20000,int(H.get('slider_seconds',12))*1000))
-    except (ValueError,TypeError): interval=12000
+    try: interval=max(5000,min(20000,int(H.get('slider_seconds',5))*1000))
+    except (ValueError,TypeError): interval=5000
     messages=[];frames=[];tiles=[]
     for i,s in enumerate(slides):
         active=i==0; campaign=s['key']=='campaign'; eligibility=' hidden' if campaign else ''

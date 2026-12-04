@@ -225,10 +225,10 @@
         },
         {
           "name": "slider_seconds",
-          "label": "Desktop rotation interval (seconds)",
+          "label": "Slideshow rotation interval (seconds)",
           "type": "number",
           "options": {
-            "min": 10,
+            "min": 5,
             "max": 20
           }
         },

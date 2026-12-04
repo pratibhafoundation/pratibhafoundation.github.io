@@ -19,7 +19,7 @@ document.querySelectorAll('.hybrid-hero').forEach(root=>{
  const motion=matchMedia('(prefers-reduced-motion: reduce)'),mobile=matchMedia('(max-width: 720px), (pointer: coarse)');
  let current=0,requested=0,requestVersion=0,timer=null,paused=motion.matches||mobile.matches,hover=false,focused=false,touch=null,pendingAuto=false,explicitPlay=false;
  const preparations=new Map();
- const interval=Math.max(10000,Math.min(20000,Number(root.querySelector('.hero-slider').dataset.interval)||12000));
+ const interval=Math.max(5000,Math.min(20000,Number(root.querySelector('.hero-slider').dataset.interval)||5000));
  const eligible=()=>tiles.map((t,i)=>!t.hidden?i:-1).filter(i=>i>=0);
  function stop(){if(timer!==null){clearTimeout(timer);timer=null;}}
  function sync(){

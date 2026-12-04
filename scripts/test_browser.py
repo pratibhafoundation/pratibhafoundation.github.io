@@ -455,7 +455,8 @@ try:
                 expect(slide).to_have_attribute('data-image-state',__import__('re').compile('ready|error'))
             first=active(page)
             interval=int(page.locator('.hero-slider').get_attribute('data-interval'))
-            assert 10000<=interval<=20000
+            assert 5000<=interval<=20000
+            assert interval==max(5000,min(20000,int(json.loads((ROOT/'content/home.json').read_text()).get('slider_seconds',5))*1000))
             old_height=page.locator('.hybrid-hero').bounding_box()['height']
             # Default autoplay still pauses on hover before an explicit Play command.
             page.locator('.hero-slider').hover()
@@ -760,7 +761,7 @@ try:
             ctx.close()
             print('PASS: mobile navigation, manual rotation, swipe, explicit Play/Pause and reduced motion')
             # Real wall-clock regression (no page.clock): exercise exactly what
-            # a visitor experiences, including the configured 10–20s interval.
+            # a visitor experiences, including the configured 5–20s interval.
             ctx,page,errors=setup(browser,1440,900)
             page.goto(base,wait_until='load')
             for slide in page.locator('.hero-slide:not([hidden])').all():

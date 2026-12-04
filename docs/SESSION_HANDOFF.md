@@ -35,6 +35,10 @@ Run 47365544387 failed at the assertion that moving focus from slide content bac
 
 Run 47366072744 passed all gates and deployed, but user still reported Play/Pause not working. Previous Play merely armed a 12-second timer, and mouse hover could pause it again. Explicit Play now immediately advances to the next eligible decoded image and continues at the configured interval despite mouse hover; default autoplay still pauses on hover, and keyboard focus on slide links and hidden-tab protection remain. Pause and manual navigation stop the timer and cancel pending automatic image handoffs. Updated desktop/mobile/keyboard tests require an immediate visible change and continued rotation, and an additional real-time browser check (without the fake clock during playback) validates the visitor experience. No layout, CMS content or fade timing altered. New deployment must pass before claiming resolution.
 
+## Five-second carousel interval — 4 December 2026
+
+User requested five-second rotation. Set homepage slider_seconds to 5, align generator, JavaScript and CMS limits to 5–20 seconds, default/fallback to 5 seconds, and update structural/browser expectations. Explicit Play still advances immediately; fade duration and mobile/reduced-motion defaults unchanged. The previous explicit Play/Pause deployment 47366830786 passed. Verify the next deployment before reporting live five-second rotation.
+
 ## 1. Resume here — highest priority
 
 The approved website redesign, CMS, events system and four native website forms have been implemented in the new organization repository. The previous repository had a successful deployment; the new repository deployment must be verified. The remaining immediate task is to activate and test the **native website forms → one private Google Sheets workbook** integration from the foundation's own Google account.
