@@ -145,6 +145,10 @@ def event_page(base):
     return '<section class="section event-directory"><div class="wrap"><div class="section-head"><h2>Upcoming events</h2></div><p class="no-upcoming"'+(' hidden' if upcoming else '')+'>There are no upcoming events announced at present.</p><div class="gridcards event-upcoming-list">'+''.join(upcoming)+'</div><div class="section-head event-archive-heading"><h2>Past events</h2></div><p class="no-past"'+(' hidden' if past else '')+'>No past events to display.</p><div class="gridcards event-past-list">'+''.join(reversed(past))+'</div></div></section>'
 
 
+def slide_focus(value, default='center'):
+    # Only known focal positions reach the generated markup.
+    return value if isinstance(value,str) and value in ('center','upper','top','lower','left','right') else default
+
 def homepage_slides(base):
     names={'sky':'Education','swwa':'Women’s empowerment','coat':'Community development'}
     by_code={p['code'].lower():p for p in PROGRAMS}
@@ -153,10 +157,10 @@ def homepage_slides(base):
         code=s.get('programme')
         if code not in names or code in seen: continue
         seen.add(code); p=by_code[code]; category=names[code]
-        result.append(dict(key=code,label=category,tag=f'{code.upper()} · {category}',heading=s.get('heading') or p['title'],description=s.get('description') or p['summary'],image=slide_image(s,programme_image(p,base)),alt=s.get('alt') or p.get('image_alt') or p['title'],caption=s.get('caption') or f'{code.upper()} · {category}',button=s.get('button_label') or 'Explore '+code.upper(),href=link(code,base)))
+        result.append(dict(key=code,focus=slide_focus(s.get('image_focus'),'upper' if code in ('sky','coat') else 'center'),label=category,tag=f'{code.upper()} · {category}',heading=s.get('heading') or p['title'],description=s.get('description') or p['summary'],image=slide_image(s,programme_image(p,base)),alt=s.get('alt') or p.get('image_alt') or p['title'],caption=s.get('caption') or f'{code.upper()} · {category}',button=s.get('button_label') or 'Explore '+code.upper(),href=link(code,base)))
     for x in event_records():
         if not x['archived'] and x.get('feature_slider') is True and x['start'] and x['photo']:
-            result.append(dict(key='campaign',label='Featured event',tag='Upcoming event',heading=x['title'],description=x.get('description') or '',image=x['photo'],alt=x.get('image_alt') or x['title'],caption=event_day_label(x),button='Event details',href=event_detail(x,base),start=x['start'],end=x['end'],event_id=x['id']))
+            result.append(dict(key='campaign',focus=slide_focus(x.get('image_focus')),label='Featured event',tag='Upcoming event',heading=x['title'],description=x.get('description') or '',image=x['photo'],alt=x.get('image_alt') or x['title'],caption=event_day_label(x),button='Event details',href=event_detail(x,base),start=x['start'],end=x['end'],event_id=x['id']))
     return result
 def hero_slider(base):
     slides=homepage_slides(base)
@@ -170,7 +174,7 @@ def hero_slider(base):
         messages.append(f'<article class="slide-message{state} data-message="{i}" id="slide-message-{i}"><div class="eyebrow">{e(s["tag"])}</div><h2>{e(s["heading"])}</h2><p>{e(s["description"])}</p><div class="actions">{btn(s["button"],s["href"],"primary")}{btn("Support the mission",link("donate",base),"secondary")}</div></article>')
         src=url(s['image'],base)
         image=(f'<img {"src" if active else "data-src"}="{src}" alt="{e(s["alt"])}" {"fetchpriority=high" if active else "fetchpriority=low"} decoding="async">' if src else '')
-        frames.append(f'<div class="hero-slide{" is-active" if active else ""}" aria-hidden="{str(not active).lower()}" data-slide="{i}"{eligibility}>{image}<div class="hero-caption">{e(s["caption"])}</div></div>')
+        frames.append(f'<div class="hero-slide{" is-active" if active else ""}" aria-hidden="{str(not active).lower()}" data-slide="{i}" data-focus="{s["focus"]}"{eligibility}>{image}<div class="hero-caption">{e(s["caption"])}</div></div>')
         tiles.append(f'<button type="button" class="slide-tile" data-go="{i}" aria-controls="slide-message-{i}" aria-current="{str(active).lower()}"{schedule}{eligibility}><span class="slide-number" aria-hidden="true">{i+1:02}</span><span class="slide-tile-label">{e(s["label"])}</span><span class="slide-tile-code">{e(s["key"].upper() if not campaign else "Events")}</span></button>')
     copy='<div class="hero-copy" aria-live="off">' + ''.join(messages) + '</div>'
     photo=f'<div class="hero-photo hero-slider" data-interval="{interval}"><div class="hero-art" aria-hidden="true"><span>Learn.</span><span>Grow.</span><span>Thrive.</span></div><div class="hero-slides">{"".join(frames)}</div></div>'

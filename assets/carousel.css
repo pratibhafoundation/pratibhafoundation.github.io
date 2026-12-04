@@ -15,16 +15,19 @@ body[data-theme] .hybrid-hero .hero-slider{touch-action:pan-y}
 body[data-theme] .hybrid-hero .hero-slide{z-index:0;background:var(--cream);opacity:0;visibility:hidden;transition:none}
 body[data-theme] .hybrid-hero .hero-slide.is-underlay{z-index:1;opacity:1;visibility:visible;pointer-events:none;transition:none}
 body[data-theme] .hybrid-hero .hero-slide.is-active{z-index:2;opacity:1;visibility:visible;transition:opacity .45s ease-in-out}
-/* The image and caption occupy separate rows; the caption never covers the photo.
-   Fixed frame height prevents carousel jumps while contain preserves CMS image ratios. */
-body[data-theme] .hybrid-hero .hero-slide{display:grid;grid-template-rows:minmax(0,1fr) auto}
-body[data-theme] .hybrid-hero .hero-slide > img{grid-row:1;min-width:0;min-height:0;width:100%;height:100%;object-fit:contain;object-position:center;padding:clamp(8px,1vw,14px);background:var(--cream)}
-body[data-theme] .hybrid-hero .hero-caption{position:static;grid-row:2;padding:14px 16px;background:#132c40;color:#fff}
-body[data-theme="editorial"] .hybrid-hero .hero-slider{width:100%;max-width:520px;min-height:clamp(300px,34vw,430px);justify-self:center}
-body[data-theme="roots"] .hybrid-hero .hero-slider,body[data-theme="hope"] .hybrid-hero .hero-slider{max-width:760px;justify-self:center}
-@media(max-width:720px){
- body[data-theme="editorial"] .hybrid-hero .hero-slider{min-height:clamp(260px,80vw,350px)}
-}
+/* Compact, full-bleed photography. The photo covers the entire media row;
+   the separate caption cannot overlap it. A fixed outer aspect ratio keeps
+   the carousel stable across different CMS image sizes. */
+body[data-theme] .hybrid-hero .hero-slide{display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--dark)}
+body[data-theme] .hybrid-hero .hero-slide > img{grid-row:1;min-width:0;min-height:0;width:100%;height:100%;object-fit:cover;object-position:center;padding:0;background:var(--dark)}
+body[data-theme] .hybrid-hero .hero-slide[data-focus="upper"] > img{object-position:50% 30%}
+body[data-theme] .hybrid-hero .hero-slide[data-focus="top"] > img{object-position:50% 0%}
+body[data-theme] .hybrid-hero .hero-slide[data-focus="lower"] > img{object-position:50% 75%}
+body[data-theme] .hybrid-hero .hero-slide[data-focus="left"] > img{object-position:0% 50%}
+body[data-theme] .hybrid-hero .hero-slide[data-focus="right"] > img{object-position:100% 50%}
+body[data-theme] .hybrid-hero .hero-caption{position:static;grid-row:2;padding:12px 16px;background:#132c40;color:#fff}
+body[data-theme] .hybrid-hero .hero-grid .hero-slider{width:100%;max-width:470px;height:auto;min-height:0;aspect-ratio:6/5;justify-self:center;align-self:center}
+body[data-theme="roots"] .hybrid-hero .hero-grid .hero-slider,body[data-theme="hope"] .hybrid-hero .hero-grid .hero-slider{max-width:620px;aspect-ratio:4/3}
 body[data-theme] .hybrid-hero .hybrid-controls{display:flex;align-items:center;gap:16px;margin-top:26px}
 body[data-theme] .hybrid-hero [hidden]{display:none!important}
 .slide-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:9px;flex:1;min-width:0}
@@ -51,7 +54,6 @@ body[data-theme="editorial"] .home-purpose p{color:var(--ink)}
 @media(max-width:720px){
  body[data-theme] .hybrid-hero .slide-message h2{font-size:clamp(1.95rem,8vw,2.65rem)}
  body[data-theme] .hybrid-hero .hero-site-heading{font-size:.92rem;margin-bottom:13px}
- body[data-theme] .hybrid-hero .hero-slider{min-height:260px}
  body[data-theme] .hybrid-hero .slide-message p{margin:14px 0 18px}
  body[data-theme] .hybrid-hero .hybrid-controls{margin-top:18px}
  body[data-theme] .slide-tile{padding:9px 10px;min-height:66px}

@@ -19,6 +19,10 @@ The latest measured full deployment (47308273704) passed in 89 seconds, compared
 
 User approved reverting only db6f6cba64b4bb5dce6cde4c9035ddd58dccdbf7. Full deployment 47309163479 passed but took 99 seconds (48 seconds combined validation), versus 90 seconds (31 seconds browser + approximately 3 seconds separate checks) for 47308872861. One comparison does not isolate CPU contention from runner variability. Restore separate sequential Python structural/CMS and Node form backend checks before browser setup; retain three parallel browser workers for full mode, two for CMS fast mode, caching, deduplicated JPEG review artifacts, PNG failure screenshots, and all mandatory gates. No website source, CMS content, slider fixes, or prior optimisations reverted. Measure the next deployment before drawing further performance conclusions.
 
+## Full-bleed carousel refinement — 4 December 2026
+
+User rejected the blank cream side margins from contained photography. The shared carousel now has edge-to-edge object-fit: cover, no image padding, a compact fixed-ratio card (max 470px Editorial/Master and 620px Roots/Hope), and a separate caption. Photos may crop intentionally. CMS programme slides and event entries include optional image_focus (center/upper/top/lower/left/right); SKY and COAT default to upper, other slides to center. Smooth decoded-image crossfade and reduced-motion behavior are unchanged. Updated layout regression checks require zero padding, edge-to-edge media coverage, valid focal alignment, no caption overlap and stable frame height on every eligible slide. No original photos altered. Review actual crop choices after deployment.
+
 ## 1. Resume here — highest priority
 
 The approved website redesign, CMS, events system and four native website forms have been implemented in the new organization repository. The previous repository had a successful deployment; the new repository deployment must be verified. The remaining immediate task is to activate and test the **native website forms → one private Google Sheets workbook** integration from the foundation's own Google account.

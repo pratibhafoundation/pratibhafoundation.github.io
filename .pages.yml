@@ -310,6 +310,40 @@
               "description": "The first selected image is displayed. Add a replacement before removing the old selection."
             },
             {
+              "name": "image_focus",
+              "label": "Photo crop focus",
+              "type": "select",
+              "options": {
+                "values": [
+                  {
+                    "label": "Centre",
+                    "value": "center"
+                  },
+                  {
+                    "label": "Upper area — faces or signs",
+                    "value": "upper"
+                  },
+                  {
+                    "label": "Top edge",
+                    "value": "top"
+                  },
+                  {
+                    "label": "Lower area",
+                    "value": "lower"
+                  },
+                  {
+                    "label": "Left edge",
+                    "value": "left"
+                  },
+                  {
+                    "label": "Right edge",
+                    "value": "right"
+                  }
+                ]
+              },
+              "description": "The homepage photograph fills the entire frame. Choose which part should stay visible if the photo is cropped. Leave empty for the programme default."
+            },
+            {
               "name": "alt",
               "label": "Accessible photograph description",
               "type": "string"
@@ -1031,6 +1065,40 @@
                 "path": "uploads"
               },
               "description": "First selected photograph or poster is displayed."
+            },
+            {
+              "name": "image_focus",
+              "label": "Photo crop focus",
+              "type": "select",
+              "options": {
+                "values": [
+                  {
+                    "label": "Centre",
+                    "value": "center"
+                  },
+                  {
+                    "label": "Upper area — faces or signs",
+                    "value": "upper"
+                  },
+                  {
+                    "label": "Top edge",
+                    "value": "top"
+                  },
+                  {
+                    "label": "Lower area",
+                    "value": "lower"
+                  },
+                  {
+                    "label": "Left edge",
+                    "value": "left"
+                  },
+                  {
+                    "label": "Right edge",
+                    "value": "right"
+                  }
+                ]
+              },
+              "description": "The homepage photograph fills the entire frame. Choose which part should stay visible if the photo is cropped. Leave empty for the programme default."
             },
             {
               "name": "image_alt",

@@ -42,6 +42,14 @@ assert page.count('class="slide-message is-active"')==1
 assert page.count('fetchpriority=high')>=1 and page.count('data-src="')<=n-1
 assert 'class="hero-site-heading"' in page and 'class="hybrid-hero"' not in page # combined class is hero hybrid-hero
 assert page.count('hero-slide is-active')==min(1,n)
+assert page.count('data-focus="')==n
+import re
+assert set(re.findall(r'data-focus="([^"]+)"',page))<= {'center','upper','top','lower','left','right'}
+for collection,field_name in [('home','programme_slides'),('events','events')]:
+    fields=next(f for f in next(x for x in config['content'] if x['name']==collection)['fields'] if f['name']==field_name)['fields']
+    focus=next(f for f in fields if f['name']=='image_focus')
+    assert {v['value'] for v in focus['options']['values']}=={'center','upper','top','lower','left','right'}
+
 settings=json.loads((R/'content/settings.json').read_text())
 assert settings.get('theme','roots') in ('roots','hope','editorial','master')
 assert 'assets/themes.css?' in page and 'class="theme-preview"' not in page

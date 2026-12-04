@@ -365,9 +365,10 @@ try:
                         assert page.locator('.slide-message:not(.is-active)').evaluate_all('(els)=>els.every(el=>el.inert)')
                         assert page.locator('.slide-tile:visible').first.bounding_box()['height']>=44
                         screenshot(page,f'{theme}-{w}.png')
-                        # Every eligible CMS slide: image has four equal inset edges,
-                        # retains its intrinsic aspect ratio, and never overlaps its caption.
+                        # Every eligible CMS slide must fill the media row edge to edge,
+                        # preserve photo proportions, and remain separate from its caption.
                         frame=page.locator('.hero-slider').bounding_box()
+                        assert frame['width']<= (620.1 if theme in ('roots','hope') else 470.1),(theme,w,frame)
                         tiles=page.locator('.slide-tile:visible')
                         for tile in tiles.all():
                             target=tile.get_attribute('data-go')
@@ -378,22 +379,23 @@ try:
                             expect(photo).to_be_visible()
                             assert photo.evaluate("async i=>{try{await i.decode();return i.naturalWidth>0&&i.naturalHeight>0}catch{return false}}"),(theme,w,active(page))
                             geometry=photo.evaluate("""i=>{
-                                const r=i.getBoundingClientRect(),c=i.nextElementSibling.getBoundingClientRect(),s=getComputedStyle(i);
+                                const r=i.getBoundingClientRect(),c=i.nextElementSibling.getBoundingClientRect(),s=getComputedStyle(i),f=i.parentElement.getBoundingClientRect();
                                 const p=[s.paddingTop,s.paddingRight,s.paddingBottom,s.paddingLeft].map(parseFloat);
-                                const iw=r.width-p[1]-p[3],ih=r.height-p[0]-p[2];
-                                const scale=Math.min(iw/i.naturalWidth,ih/i.naturalHeight);
-                                return {padding:p,fit:s.objectFit,position:s.objectPosition,
-                                    photoBottom:r.bottom,captionTop:c.top,captionBottom:c.bottom,
-                                    paintedTop:p[0]+(ih-i.naturalHeight*scale)/2,
-                                    paintedBottom:p[2]+(ih-i.naturalHeight*scale)/2,
-                                    paintedLeft:p[3]+(iw-i.naturalWidth*scale)/2,
-                                    paintedRight:p[1]+(iw-i.naturalWidth*scale)/2};
+                                const scale=Math.max(r.width/i.naturalWidth,r.height/i.naturalHeight);
+                                return {padding:p,fit:s.objectFit,position:s.objectPosition,focus:i.parentElement.dataset.focus,
+                                    photoTop:r.top,photoLeft:r.left,photoRight:r.right,photoBottom:r.bottom,
+                                    frameTop:f.top,frameLeft:f.left,frameRight:f.right,frameBottom:f.bottom,
+                                    captionTop:c.top,captionBottom:c.bottom,
+                                    coversWidth:i.naturalWidth*scale>=r.width-.1,
+                                    coversHeight:i.naturalHeight*scale>=r.height-.1};
                             }""")
-                            assert min(geometry['padding'])>=8 and max(geometry['padding'])-min(geometry['padding'])<.1,(theme,w,geometry)
-                            assert geometry['fit']=='contain' and geometry['position']=='50% 50%',(theme,w,geometry)
-                            assert abs(geometry['photoBottom']-geometry['captionTop'])<=1,(theme,w,geometry)
-                            assert abs(geometry['paintedTop']-geometry['paintedBottom'])<=1 and abs(geometry['paintedLeft']-geometry['paintedRight'])<=1,(theme,w,geometry)
-                            assert min(geometry[k] for k in ('paintedTop','paintedBottom','paintedLeft','paintedRight'))>=7.9,(theme,w,geometry)
+                            assert geometry['padding']==[0,0,0,0] and geometry['fit']=='cover',(theme,w,geometry)
+                            positions={'center':'50% 50%','upper':'50% 30%','top':'50% 0%','lower':'50% 75%','left':'0% 50%','right':'100% 50%'}
+                            assert geometry['position']==positions[geometry['focus']],(theme,w,geometry)
+                            assert geometry['coversWidth'] and geometry['coversHeight'],(theme,w,geometry)
+                            for edge in ('Top','Left','Right'):
+                                assert abs(geometry['photo'+edge]-geometry['frame'+edge])<=1,(theme,w,edge,geometry)
+                            assert abs(geometry['photoBottom']-geometry['captionTop'])<=1 and abs(geometry['captionBottom']-geometry['frameBottom'])<=1,(theme,w,geometry)
                             current_frame=page.locator('.hero-slider').bounding_box()
                             assert abs(current_frame['height']-frame['height'])<=1,(theme,w,frame,current_frame)
                         tiles.first.click()
