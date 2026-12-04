@@ -479,11 +479,37 @@ try:
             assert active(page)!=first
             expect(page.locator('.slide-tile').first).to_be_focused()
             paused=active(page)
-            page.get_by_role('button',name='Start automatic slideshow').click()
-            page.locator('h1').click()
+            play=page.locator('.slider-toggle')
+            play.click()
+            expect(play).to_have_text('Pause')
+            expect(play).to_be_focused()
+            # Keep both pointer and focus on the Play/Pause button.
+            page.clock.fast_forward(interval+100)
+            assert active(page)!=paused, 'Play must resume without moving pointer or focus'
+            play.click()
+            expect(play).to_have_text('Play')
+            stopped=active(page)
+            page.clock.fast_forward(interval*2+100)
+            assert active(page)==stopped, 'Pause must stop automatic rotation'
+            play.press('Space')
+            expect(play).to_have_text('Pause')
+            page.clock.fast_forward(interval+100)
+            assert active(page)!=stopped, 'Keyboard Play must resume while focused'
+            # The content area, unlike the controls, still pauses on hover.
+            page.locator('.hero-slider').hover()
+            hovered=active(page)
+            page.clock.fast_forward(interval+100)
+            assert active(page)==hovered, 'Hovering the photograph must pause rotation'
             page.mouse.move(2,2)
             page.clock.fast_forward(interval+100)
-            assert active(page)!=paused, 'Slideshow did not resume'
+            assert active(page)!=hovered, 'Leaving the photograph must resume rotation'
+            page.locator('.slide-message.is-active .actions a').first.focus()
+            focused=active(page)
+            page.clock.fast_forward(interval+100)
+            assert active(page)==focused, 'Focus on slide content must pause rotation'
+            play.focus()
+            page.clock.fast_forward(interval+100)
+            assert active(page)!=focused, 'Moving focus to controls must resume rotation'
             config=json.loads((ROOT/'content/settings.json').read_text())
             if config['impact']:
                 page.locator('.impact-grid').scroll_into_view_if_needed()
@@ -695,9 +721,23 @@ try:
             page.locator('.hybrid-hero').evaluate("""el=>{for(const [type,x,y] of [['touchstart',260,200],['touchend',90,205]]){const event=new Event(type,{bubbles:true});Object.defineProperty(event,'changedTouches',{value:[{clientX:x,clientY:y}]});el.dispatchEvent(event);}}""")
             assert active(page)!=first
             expect(page.locator('.slide-message.is-active')).to_have_attribute('data-message',active(page))
+            for slide in page.locator('.hero-slide:not([hidden])').all():
+                expect(slide).to_have_attribute('data-image-state',__import__('re').compile('ready|error'))
+            stopped=active(page)
+            play=page.locator('.slider-toggle')
+            play.click()
+            expect(play).to_have_text('Pause')
+            interval=int(page.locator('.hero-slider').get_attribute('data-interval'))
+            page.clock.fast_forward(interval+100)
+            assert active(page)!=stopped, 'Mobile explicit Play must rotate'
+            play.click()
+            expect(play).to_have_text('Play')
+            stopped=active(page)
+            page.clock.fast_forward(interval+100)
+            assert active(page)==stopped, 'Mobile Pause must stop rotation'
             assert not errors,errors
             ctx.close()
-            print('PASS: mobile navigation, manual rotation, swipe and reduced motion')
+            print('PASS: mobile navigation, manual rotation, swipe, explicit Play/Pause and reduced motion')
         browser.close()
 except Exception:
     # Collect a failure screenshot even on fast runs when the current page is still open.

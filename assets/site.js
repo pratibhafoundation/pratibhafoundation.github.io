@@ -14,9 +14,10 @@ const search=document.querySelector('#site-search');if(search){fetch('../search-
 document.querySelectorAll('.hybrid-hero').forEach(root=>{
  const slides=[...root.querySelectorAll('.hero-slide')],messages=[...root.querySelectorAll('.slide-message')],tiles=[...root.querySelectorAll('.slide-tile')];
  const controls=root.querySelector('.hybrid-controls'),toggle=root.querySelector('.slider-toggle'),position=root.querySelector('.slide-position'),region=root.querySelector('.hero-copy');
- if(!slides.length||!controls)return;
+ const stage=root.querySelector('.hero-grid');
+ if(!slides.length||!controls||!stage)return;
  const motion=matchMedia('(prefers-reduced-motion: reduce)'),mobile=matchMedia('(max-width: 720px), (pointer: coarse)');
- let current=0,requested=0,requestVersion=0,timer=null,paused=motion.matches||mobile.matches,hover=false,focused=false,touch=null;
+ let current=0,requested=0,requestVersion=0,timer=null,paused=motion.matches||mobile.matches,hover=false,focused=false,touch=null,pendingAuto=false;
  const preparations=new Map();
  const interval=Math.max(10000,Math.min(20000,Number(root.querySelector('.hero-slider').dataset.interval)||12000));
  const eligible=()=>tiles.map((t,i)=>!t.hidden?i:-1).filter(i=>i>=0);
@@ -50,7 +51,7 @@ document.querySelectorAll('.hybrid-hero').forEach(root=>{
  }
  function commit(i){
    const previous=current;
-   current=i;requested=i;
+   current=i;requested=i;pendingAuto=false;
    messages.forEach((m,k)=>{m.classList.toggle('is-active',k===i);m.setAttribute('aria-hidden',String(k!==i));m.inert=k!==i;});
    // Only the incoming slide animates. Keep an opaque outgoing layer beneath it.
    slides.forEach((s,k)=>{
@@ -61,26 +62,34 @@ document.querySelectorAll('.hybrid-hero').forEach(root=>{
    tiles.forEach((t,k)=>t.setAttribute('aria-current',String(k===i)));
    sync();
  }
- function show(i){
+ function show(i,automatic=false){
    if(!eligible().includes(i))return;
-   requested=i;
+   requested=i;pendingAuto=false;
    const version=++requestVersion;
    if(i===current){sync();prepare(i);return;}
    const slide=slides[i];
    if(slide.dataset.imageState==='ready'||slide.dataset.imageState==='error'){
      commit(i);return;
    }
+   pendingAuto=automatic;
    prepare(i).then(()=>{
      if(version===requestVersion&&eligible().includes(i)){commit(i);schedule();}
    });
  }
- function step(dir){
+ function step(dir,automatic=false){
    const available=eligible(),i=available.indexOf(requested);
-   if(available.length)show(available[((i<0?0:i)+dir+available.length)%available.length]);
+   if(available.length)show(available[((i<0?0:i)+dir+available.length)%available.length],automatic);
  }
- function schedule(){stop();if(!paused&&!hover&&!focused&&!document.hidden&&eligible().length>1)timer=setTimeout(()=>{step(1);schedule();},interval);}
- function manual(i){paused=true;show(i);schedule();}
- function manualStep(dir){paused=true;step(dir);schedule();}
+ function cancelPendingAuto(){
+   if(pendingAuto){++requestVersion;requested=current;pendingAuto=false;}
+ }
+ function schedule(){
+   stop();
+   if(paused||hover||focused||document.hidden){cancelPendingAuto();return;}
+   if(eligible().length>1&&!pendingAuto)timer=setTimeout(()=>{step(1,true);schedule();},interval);
+ }
+ function manual(i){paused=true;sync();show(i);schedule();}
+ function manualStep(dir){paused=true;sync();cancelPendingAuto();step(dir);schedule();}
  function todayIST(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const value=k=>parts.find(p=>p.type===k).value;return value('year')+'-'+value('month')+'-'+value('day');}
  function refreshCampaign(){
    const today=todayIST();
@@ -106,11 +115,19 @@ document.querySelectorAll('.hybrid-hero').forEach(root=>{
  root.querySelector('[data-prev]').addEventListener('click',()=>manualStep(-1));
  root.querySelector('[data-next]').addEventListener('click',()=>manualStep(1));
  tiles.forEach((t,i)=>t.addEventListener('click',()=>manual(i)));
- toggle.addEventListener('click',()=>{paused=!paused;sync();schedule();});
- root.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){hover=true;schedule();}});
- root.addEventListener('pointerleave',()=>{hover=false;schedule();});
- root.addEventListener('focusin',()=>{focused=true;schedule();});
- root.addEventListener('focusout',e=>{if(!root.contains(e.relatedTarget)){focused=false;schedule();}});
+ toggle.addEventListener('click',()=>{
+   paused=!paused;
+   // Explicit Play takes precedence over the current incidental hover/focus.
+   // Subsequent entry into the slide content pauses rotation as before.
+   if(!paused){hover=false;focused=false;}
+   sync();schedule();
+ });
+ // Controls are deliberately outside the hover/focus pause region.
+ // A visitor need not move the pointer or blur Play for rotation to resume.
+ stage.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){hover=true;schedule();}});
+ stage.addEventListener('pointerleave',()=>{hover=false;schedule();});
+ stage.addEventListener('focusin',()=>{focused=true;schedule();});
+ stage.addEventListener('focusout',e=>{if(!stage.contains(e.relatedTarget)){focused=false;schedule();}});
  root.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();manualStep(e.key==='ArrowLeft'?-1:1);}});
  root.addEventListener('touchstart',e=>{const p=e.changedTouches[0];touch={x:p.clientX,y:p.clientY};},{passive:true});
  root.addEventListener('touchend',e=>{if(!touch)return;const p=e.changedTouches[0],dx=p.clientX-touch.x,dy=p.clientY-touch.y;touch=null;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5)manualStep(dx>0?-1:1);},{passive:true});

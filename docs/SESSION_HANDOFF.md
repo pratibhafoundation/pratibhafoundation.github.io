@@ -23,6 +23,10 @@ User approved reverting only db6f6cba64b4bb5dce6cde4c9035ddd58dccdbf7. Full depl
 
 User rejected the blank cream side margins from contained photography. The shared carousel now has edge-to-edge object-fit: cover, no image padding, a compact fixed-ratio card (max 470px Editorial/Master and 620px Roots/Hope), and a separate caption. Photos may crop intentionally. CMS programme slides and event entries include optional image_focus (center/upper/top/lower/left/right); SKY and COAT default to upper, other slides to center. Smooth decoded-image crossfade and reduced-motion behavior are unchanged. Updated layout regression checks require zero padding, edge-to-edge media coverage, valid focal alignment, no caption overlap and stable frame height on every eligible slide. No original photos altered. Review actual crop choices after deployment.
 
+## Carousel Play/Pause correction — 4 December 2026
+
+The Play button previously changed its label but could leave the scheduler blocked by pointer hover and keyboard focus anywhere inside the carousel, including its controls. Hover/focus protection now applies only to the slide content grid. Explicit Play resumes with pointer/focus still on the button; Pause cancels queued automatic image handoffs. Manual selection updates the button immediately, mobile and reduced-motion visitors still start paused. Browser regression coverage exercises mouse and keyboard Play/Pause without moving away, content hover/focus, and explicit mobile playback. No image styling or transition timing changed.
+
 ## 1. Resume here — highest priority
 
 The approved website redesign, CMS, events system and four native website forms have been implemented in the new organization repository. The previous repository had a successful deployment; the new repository deployment must be verified. The remaining immediate task is to activate and test the **native website forms → one private Google Sheets workbook** integration from the foundation's own Google account.
