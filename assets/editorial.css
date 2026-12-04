@@ -25,9 +25,6 @@ body[data-theme="editorial"] .hero .secondary{color:#fff;border-color:#b7cbd7}
 body[data-theme="editorial"] .hero .secondary:hover{background:#fff1}
 body[data-theme="editorial"] .hero a:focus-visible,body[data-theme="editorial"] .hero button:focus-visible,body[data-theme="editorial"] .join a:focus-visible,body[data-theme="editorial"] footer a:focus-visible,body[data-theme="editorial"] .programme-cta a:focus-visible{outline-color:#f6bf4d}
 body[data-theme="editorial"] .hero-slider{min-height:clamp(360px,36vw,480px);border-radius:12px;background:#1f3b50;border:1px solid #ffffff35;box-shadow:0 14px 36px #0002}
-body[data-theme="editorial"] .hero-slide img{object-fit:contain;padding:10px 10px 50px;background:#f8f5ee}
-body[data-theme="editorial"] .hero-slide[data-slide="0"] img:not([src*="slider-test-"]){padding:10px 10px 50px}
-body[data-theme="editorial"] .hero-slide img[src*="slider-test-"]{object-fit:contain;padding:0 0 50px}
 body[data-theme="editorial"] .hero-caption{padding:30px 16px 58px;background:linear-gradient(transparent,#132c40f5)}
 body[data-theme="editorial"] .slider-controls{background:#132c40}
 body[data-theme="editorial"] .strip{background:#fff;color:var(--ink);border-bottom:1px solid var(--line)}
