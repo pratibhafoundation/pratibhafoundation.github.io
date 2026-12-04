@@ -15,6 +15,10 @@ The full browser suite (four themes, three viewports, all 17 pages, plus functio
 
 The latest measured full deployment (47308273704) passed in 89 seconds, compared with 140 seconds before parallelisation. Its layout workers took 55.3 and 51.9 seconds; functional interactions took 13.1 seconds. Full-page visual review capture now deduplicates the same page URL (including theme) within each viewport and uses full-resolution JPEG quality 85 for photo-heavy review artifacts. A manifest maps all former screenshot names to the retained file. Cropped footer evidence and failure PNGs remain unchanged. All page/layout and interaction assertions remain mandatory. Verify actual speed and artifact size on the next successful run.
 
+## Parallel unit and site checks — 4 December 2026
+
+The deployment now invokes scripts/run_browser_tests.py with INCLUDE_UNIT_TESTS=1 after building dist and preparing the browser. Python structural/CMS checks (test_site.py) and Node backend unit checks (test_website_forms.js) run concurrently with the existing browser shards, using separate subprocesses and isolated temporary fixtures. Full mode has five workers; fast mode has four. All return codes must be zero before the Pages artifact is uploaded. Local browser-only invocation remains the default (INCLUDE_UNIT_TESTS=0). The previous optimized run 47308872861 recorded 31 seconds for browser validation and approximately 3 seconds for separate structural/backend checks; additional speedup is expected to be modest and needs measurement. No website code or test assertions changed.
+
 ## 1. Resume here — highest priority
 
 The approved website redesign, CMS, events system and four native website forms have been implemented in the new organization repository. The previous repository had a successful deployment; the new repository deployment must be verified. The remaining immediate task is to activate and test the **native website forms → one private Google Sheets workbook** integration from the foundation's own Google account.
