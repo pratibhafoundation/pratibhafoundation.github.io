@@ -17,7 +17,7 @@ document.querySelectorAll('.hybrid-hero').forEach(root=>{
  const stage=root.querySelector('.hero-grid');
  if(!slides.length||!controls||!stage)return;
  const motion=matchMedia('(prefers-reduced-motion: reduce)'),mobile=matchMedia('(max-width: 720px), (pointer: coarse)');
- let current=0,requested=0,requestVersion=0,timer=null,paused=motion.matches||mobile.matches,hover=false,focused=false,touch=null,pendingAuto=false;
+ let current=0,requested=0,requestVersion=0,timer=null,paused=motion.matches||mobile.matches,hover=false,focused=false,touch=null,pendingAuto=false,explicitPlay=false;
  const preparations=new Map();
  const interval=Math.max(10000,Math.min(20000,Number(root.querySelector('.hero-slider').dataset.interval)||12000));
  const eligible=()=>tiles.map((t,i)=>!t.hidden?i:-1).filter(i=>i>=0);
@@ -86,15 +86,18 @@ document.querySelectorAll('.hybrid-hero').forEach(root=>{
  function schedule(){
    // Routine event refreshes and duplicate focus notifications must not
    // postpone an already scheduled rotation. Only a real pause cancels it.
-   if(paused||hover||focused||document.hidden||eligible().length<2){
+   if(paused||(!explicitPlay&&hover)||focused||document.hidden||eligible().length<2){
      stop();cancelPendingAuto();return;
    }
    if(timer===null&&!pendingAuto)timer=setTimeout(()=>{
      timer=null;step(1,true);schedule();
    },interval);
  }
- function manual(i){paused=true;sync();show(i);schedule();}
- function manualStep(dir){paused=true;sync();cancelPendingAuto();step(dir);schedule();}
+ function pause(){
+   paused=true;explicitPlay=false;stop();cancelPendingAuto();sync();
+ }
+ function manual(i){pause();show(i);schedule();}
+ function manualStep(dir){pause();step(dir);schedule();}
  function todayIST(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const value=k=>parts.find(p=>p.type===k).value;return value('year')+'-'+value('month')+'-'+value('day');}
  function refreshCampaign(){
    const today=todayIST();
@@ -121,11 +124,15 @@ document.querySelectorAll('.hybrid-hero').forEach(root=>{
  root.querySelector('[data-next]').addEventListener('click',()=>manualStep(1));
  tiles.forEach((t,i)=>t.addEventListener('click',()=>manual(i)));
  toggle.addEventListener('click',()=>{
-   paused=!paused;
-   // Explicit Play takes precedence over the current incidental hover/focus.
-   // Subsequent entry into the slide content pauses rotation as before.
-   if(!paused){hover=false;focused=false;}
-   sync();schedule();
+   if(!paused){pause();return;}
+   // Play is an explicit command, not merely a timer permission. Advance
+   // immediately to give visible feedback, then use the configured interval.
+   // Incidental mouse hover cannot override deliberate playback.
+   paused=false;explicitPlay=true;focused=false;
+   stop();++requestVersion;requested=current;pendingAuto=false;
+   sync();
+   if(!document.hidden&&eligible().length>1)step(1,true);
+   schedule();
  });
  // Controls are deliberately outside the hover/focus pause region.
  // A visitor need not move the pointer or blur Play for rotation to resume.
@@ -138,7 +145,7 @@ document.querySelectorAll('.hybrid-hero').forEach(root=>{
  root.addEventListener('touchend',e=>{if(!touch)return;const p=e.changedTouches[0],dx=p.clientX-touch.x,dy=p.clientY-touch.y;touch=null;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5)manualStep(dx>0?-1:1);},{passive:true});
  root.addEventListener('touchcancel',()=>{touch=null;},{passive:true});
  document.addEventListener('visibilitychange',refreshCampaign);
- for(const q of [motion,mobile])q.addEventListener('change',e=>{if(e.matches)paused=true;sync();schedule();});
+ for(const q of [motion,mobile])q.addEventListener('change',e=>{if(e.matches)pause();else sync();schedule();});
  if(tiles.some(t=>t.dataset.start))setInterval(refreshCampaign,60000);
  refreshCampaign();show(0);schedule();
 });

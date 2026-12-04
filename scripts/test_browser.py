@@ -457,6 +457,11 @@ try:
             interval=int(page.locator('.hero-slider').get_attribute('data-interval'))
             assert 10000<=interval<=20000
             old_height=page.locator('.hybrid-hero').bounding_box()['height']
+            # Default autoplay still pauses on hover before an explicit Play command.
+            page.locator('.hero-slider').hover()
+            page.clock.fast_forward(interval+100)
+            assert active(page)==first, 'Default autoplay must pause on content hover'
+            page.mouse.move(2,2)
             page.clock.fast_forward(interval+100)
             assert active(page)!=first, 'Automatic slideshow did not advance'
             second=active(page)
@@ -483,9 +488,12 @@ try:
             play.click()
             expect(play).to_have_text('Pause')
             expect(play).to_be_focused()
-            # Keep both pointer and focus on the Play/Pause button.
+            # Immediate visible response and continued rotation with pointer and focus
+            # on the control. Explicit Play also overrides incidental mouse hover.
+            assert active(page)!=paused, 'Play must advance immediately'
+            playing=active(page)
             page.clock.fast_forward(interval+100)
-            assert active(page)!=paused, 'Play must resume without moving pointer or focus'
+            assert active(page)!=playing, 'Play must continue without moving pointer or focus'
             play.click()
             expect(play).to_have_text('Play')
             stopped=active(page)
@@ -493,16 +501,15 @@ try:
             assert active(page)==stopped, 'Pause must stop automatic rotation'
             play.press('Space')
             expect(play).to_have_text('Pause')
+            assert active(page)!=stopped, 'Keyboard Play must advance immediately'
+            playing=active(page)
             page.clock.fast_forward(interval+100)
-            assert active(page)!=stopped, 'Keyboard Play must resume while focused'
-            # The content area, unlike the controls, still pauses on hover.
+            assert active(page)!=playing, 'Keyboard Play must continue while focused'
             page.locator('.hero-slider').hover()
             hovered=active(page)
             page.clock.fast_forward(interval+100)
-            assert active(page)==hovered, 'Hovering the photograph must pause rotation'
+            assert active(page)!=hovered, 'Explicit Play must not be suspended by mouse hover'
             page.mouse.move(2,2)
-            page.clock.fast_forward(interval+100)
-            assert active(page)!=hovered, 'Leaving the photograph must resume rotation'
             page.locator('.slide-message.is-active .actions a').first.focus()
             focused=active(page)
             page.clock.fast_forward(interval+100)
@@ -739,9 +746,11 @@ try:
             play=page.locator('.slider-toggle')
             play.click()
             expect(play).to_have_text('Pause')
+            assert active(page)!=stopped, 'Mobile Play must advance immediately'
+            playing=active(page)
             interval=int(page.locator('.hero-slider').get_attribute('data-interval'))
             page.clock.fast_forward(interval+100)
-            assert active(page)!=stopped, 'Mobile explicit Play must rotate'
+            assert active(page)!=playing, 'Mobile explicit Play must keep rotating'
             play.click()
             expect(play).to_have_text('Play')
             stopped=active(page)
@@ -750,6 +759,36 @@ try:
             assert not errors,errors
             ctx.close()
             print('PASS: mobile navigation, manual rotation, swipe, explicit Play/Pause and reduced motion')
+            # Real wall-clock regression (no page.clock): exercise exactly what
+            # a visitor experiences, including the configured 10–20s interval.
+            ctx,page,errors=setup(browser,1440,900)
+            page.goto(base,wait_until='load')
+            for slide in page.locator('.hero-slide:not([hidden])').all():
+                expect(slide).to_have_attribute('data-image-state',__import__('re').compile('ready|error'))
+            play=page.locator('.slider-toggle')
+            if play.inner_text()=='Pause': play.click()
+            expect(play).to_have_text('Play')
+            count=page.locator('.slide-tile:visible').count()
+            assert count>=3
+            before=active(page)
+            play.click()
+            expect(play).to_have_text('Pause')
+            expect(page.locator('.hero-slide.is-active')).not_to_have_attribute('data-slide',before,timeout=1500)
+            playing=active(page)
+            interval=int(page.locator('.hero-slider').get_attribute('data-interval'))
+            page.locator('.hero-slider').hover()
+            expect(page.locator('.hero-slide.is-active')).not_to_have_attribute('data-slide',playing,timeout=interval+2000)
+            play.click()
+            expect(play).to_have_text('Play')
+            stopped=active(page)
+            # Accelerate ONLY after the real-time run has been observed to
+            # verify the stopped state over multiple nominal intervals.
+            page.clock.install()
+            page.clock.fast_forward(interval*2+100)
+            assert active(page)==stopped, 'Real-time Play/Pause must leave no queued rotation'
+            assert not errors,errors
+            ctx.close()
+            print('PASS: real-time Play response and rotation without fake clock')
         browser.close()
 except Exception:
     # Collect a failure screenshot even on fast runs when the current page is still open.

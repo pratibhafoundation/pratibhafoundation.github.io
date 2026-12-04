@@ -31,6 +31,10 @@ The Play button previously changed its label but could leave the scheduler block
 
 Run 47365544387 failed at the assertion that moving focus from slide content back to controls resumes rotation; layout workers and the image handoff checks passed. The scheduler previously restarted its timeout on every event eligibility refresh (including the 60-second check), which can postpone rotation. The follow-up preserves an existing timer until a real pause, clears it when the callback fires, and clears pending automatic selection when its event becomes ineligible. The original focus/hover/Play/Pause regression remains intact, with an added check for event refresh during the countdown. Verify all gates on the new run before declaring the issue resolved.
 
+## Explicit carousel playback UX — 4 December 2026
+
+Run 47366072744 passed all gates and deployed, but user still reported Play/Pause not working. Previous Play merely armed a 12-second timer, and mouse hover could pause it again. Explicit Play now immediately advances to the next eligible decoded image and continues at the configured interval despite mouse hover; default autoplay still pauses on hover, and keyboard focus on slide links and hidden-tab protection remain. Pause and manual navigation stop the timer and cancel pending automatic image handoffs. Updated desktop/mobile/keyboard tests require an immediate visible change and continued rotation, and an additional real-time browser check (without the fake clock during playback) validates the visitor experience. No layout, CMS content or fade timing altered. New deployment must pass before claiming resolution.
+
 ## 1. Resume here — highest priority
 
 The approved website redesign, CMS, events system and four native website forms have been implemented in the new organization repository. The previous repository had a successful deployment; the new repository deployment must be verified. The remaining immediate task is to activate and test the **native website forms → one private Google Sheets workbook** integration from the foundation's own Google account.
