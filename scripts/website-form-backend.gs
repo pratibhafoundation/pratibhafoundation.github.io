@@ -216,7 +216,7 @@ const WEBSITE_FORMS = {
     ]
   }
 };
-const WEBSITE_ORIGINS = ['https://byte-weavers.github.io','https://pratibhafoundation.org','https://www.pratibhafoundation.org'];
+const WEBSITE_ORIGINS = ['https://pratibhafoundation.github.io','https://pratibhafoundation.org','https://www.pratibhafoundation.org'];
 const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const FOUNDATION_EMAIL = 'foundation.pratibha@gmail.com';
 const MASTER_KEY = 'website_response_manager_id';
