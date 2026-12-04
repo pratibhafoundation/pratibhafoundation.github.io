@@ -40,6 +40,9 @@ jobs:
           echo "mode=$profile" >> "$GITHUB_OUTPUT"
           echo "DEPLOY_PROFILE=$profile"
       - run: python scripts/build.py
+      - run: python scripts/test_site.py
+      - name: Validate native form backend logic
+        run: node scripts/test_website_forms.js
       - name: Install pinned Playwright
         run: python -m pip install -r requirements-ci.txt
       - name: Cache Chromium headless shell
@@ -56,9 +59,8 @@ jobs:
           if ! python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); b.close(); p.stop()'; then
             python -m playwright install --with-deps --only-shell chromium
           fi
-      - name: Validate website, forms and browser interactions in parallel
+      - name: Test responsive pages and interactions
         env:
-          INCLUDE_UNIT_TESTS: '1'
           TEST_PROFILE: ${{ steps.profile.outputs.mode }}
         run: python scripts/run_browser_tests.py
       - name: Save visual review screenshots
