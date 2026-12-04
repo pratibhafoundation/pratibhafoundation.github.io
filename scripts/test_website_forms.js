@@ -7,7 +7,7 @@ vm.runInContext(code,ctx);
 assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(WEBSITE_FORMS)',ctx)),schema);
 const id='12345678-1234-4123-8123-123456789abc';
 function payload(fields){
- const p={form_kind:'contact',reply_origin:'https://byte-weavers.github.io',request_id:id,consent:'yes',company_website:'',full_name:'CI fixture',email:'test@example.org',message:'Test only',...fields};
+ const p={form_kind:'contact',reply_origin:'https://pratibhafoundation.github.io',request_id:id,consent:'yes',company_website:'',full_name:'CI fixture',email:'test@example.org',message:'Test only',...fields};
  return {parameter:p,parameters:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,Array.isArray(v)?v:[v]])),postData:{length:1000}};
 }
 const validate=e=>ctx.validateWebsiteSubmission_(e);
