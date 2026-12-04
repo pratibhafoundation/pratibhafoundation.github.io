@@ -1,3 +1,9 @@
+# Foundation-owned website — migration checkpoint
+
+The active repository is `pratibhafoundation/pratibhafoundation.github.io`. The source `byte-weavers/pratibha` remains a read-only-in-practice rollback copy. Main history was copied and verified at `c91c68102144a0989b889eb65562d9eedfcc3131` on 4 December 2026. Preview target: https://pratibhafoundation.github.io/. Enable Settings → Pages → GitHub Actions, authorize Pages CMS for the new repository, and verify build/deploy and an authenticated CMS edit. The current production domain and DNS remain unchanged. Follow [the current handoff](docs/SESSION_HANDOFF.md) and [native forms guide](docs/native-forms-activation.md); older notes below are historical and may refer to superseded repositories or form approaches.
+
+---
+
 # Pratibha Foundation website — migration preview
 
 **Start here:** [SESSION_HANDOFF.md](docs/SESSION_HANDOFF.md) is the latest consolidated project status, approved decisions, resume instructions and launch gates. Historical README entries below may be superseded. Current permanent form setup is [native website forms](docs/native-forms-activation.md), not the earlier Google Forms creation flow.
