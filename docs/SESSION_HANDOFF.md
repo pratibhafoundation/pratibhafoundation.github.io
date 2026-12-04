@@ -27,6 +27,10 @@ User rejected the blank cream side margins from contained photography. The share
 
 The Play button previously changed its label but could leave the scheduler blocked by pointer hover and keyboard focus anywhere inside the carousel, including its controls. Hover/focus protection now applies only to the slide content grid. Explicit Play resumes with pointer/focus still on the button; Pause cancels queued automatic image handoffs. Manual selection updates the button immediately, mobile and reduced-motion visitors still start paused. Browser regression coverage exercises mouse and keyboard Play/Pause without moving away, content hover/focus, and explicit mobile playback. No image styling or transition timing changed.
 
+## Carousel timer follow-up — 4 December 2026
+
+Run 47365544387 failed at the assertion that moving focus from slide content back to controls resumes rotation; layout workers and the image handoff checks passed. The scheduler previously restarted its timeout on every event eligibility refresh (including the 60-second check), which can postpone rotation. The follow-up preserves an existing timer until a real pause, clears it when the callback fires, and clears pending automatic selection when its event becomes ineligible. The original focus/hover/Play/Pause regression remains intact, with an added check for event refresh during the countdown. Verify all gates on the new run before declaring the issue resolved.
+
 ## 1. Resume here — highest priority
 
 The approved website redesign, CMS, events system and four native website forms have been implemented in the new organization repository. The previous repository had a successful deployment; the new repository deployment must be verified. The remaining immediate task is to activate and test the **native website forms → one private Google Sheets workbook** integration from the foundation's own Google account.

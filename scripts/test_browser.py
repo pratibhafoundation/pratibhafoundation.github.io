@@ -510,6 +510,18 @@ try:
             play.focus()
             page.clock.fast_forward(interval+100)
             assert active(page)!=focused, 'Moving focus to controls must resume rotation'
+            # Refreshing event eligibility in a visible tab must not restart the
+            # countdown. Exercise the same handler used by the periodic refresh.
+            play.click()
+            expect(play).to_have_text('Play')
+            play.click()
+            expect(play).to_have_text('Pause')
+            before_refresh=active(page)
+            page.clock.fast_forward(interval-2000)
+            assert active(page)==before_refresh, 'Slide advanced before its full interval'
+            page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+            page.clock.fast_forward(2500)
+            assert active(page)!=before_refresh, 'Event refresh must preserve the scheduled rotation'
             config=json.loads((ROOT/'content/settings.json').read_text())
             if config['impact']:
                 page.locator('.impact-grid').scroll_into_view_if_needed()

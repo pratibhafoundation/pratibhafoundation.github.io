@@ -84,9 +84,14 @@ document.querySelectorAll('.hybrid-hero').forEach(root=>{
    if(pendingAuto){++requestVersion;requested=current;pendingAuto=false;}
  }
  function schedule(){
-   stop();
-   if(paused||hover||focused||document.hidden){cancelPendingAuto();return;}
-   if(eligible().length>1&&!pendingAuto)timer=setTimeout(()=>{step(1,true);schedule();},interval);
+   // Routine event refreshes and duplicate focus notifications must not
+   // postpone an already scheduled rotation. Only a real pause cancels it.
+   if(paused||hover||focused||document.hidden||eligible().length<2){
+     stop();cancelPendingAuto();return;
+   }
+   if(timer===null&&!pendingAuto)timer=setTimeout(()=>{
+     timer=null;step(1,true);schedule();
+   },interval);
  }
  function manual(i){paused=true;sync();show(i);schedule();}
  function manualStep(dir){paused=true;sync();cancelPendingAuto();step(dir);schedule();}
@@ -102,11 +107,11 @@ document.querySelectorAll('.hybrid-hero').forEach(root=>{
      t.hidden=messages[i].hidden=slides[i].hidden=!available;
    });
    const available=eligible();
-   if(!available.includes(requested)){requested=current;++requestVersion;}
+   if(!available.includes(requested)){requested=current;++requestVersion;pendingAuto=false;}
    // An expired campaign must not remain active while its replacement loads.
    if(!available.includes(current)){
      const first=available[0];
-     if(first!==undefined){++requestVersion;commit(first);prepare(first);}
+     if(first!==undefined){stop();++requestVersion;commit(first);prepare(first);}
    }else sync();
    available.forEach(prepare);
    schedule();
