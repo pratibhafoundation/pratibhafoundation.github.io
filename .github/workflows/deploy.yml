@@ -62,7 +62,7 @@ jobs:
       - name: Test responsive pages and interactions
         env:
           TEST_PROFILE: ${{ steps.profile.outputs.mode }}
-        run: python scripts/test_browser.py
+        run: python scripts/run_browser_tests.py
       - name: Save visual review screenshots
         if: always() && (steps.profile.outputs.mode == 'full' || failure())
         uses: actions/upload-artifact@v4

@@ -10,8 +10,12 @@ from urllib.parse import urlsplit
 import json, os
 from playwright.sync_api import sync_playwright, expect
 
-ROOT=Path(__file__).resolve().parents[1]; DIST=ROOT/'dist'; OUT=ROOT/'test-results'
-OUT.mkdir(exist_ok=True)
+ROOT=Path(__file__).resolve().parents[1]; DIST=ROOT/'dist'
+worker=os.environ.get('BROWSER_TEST_WORKER','all')
+assert worker in ('all','layout-a','layout-b','interactions'),worker
+OUT=ROOT/'test-results'
+if worker!='all': OUT=OUT/worker
+OUT.mkdir(parents=True,exist_ok=True)
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
 server=ThreadingHTTPServer(('127.0.0.1',0),partial(QuietHandler,directory=str(DIST)))
@@ -22,8 +26,14 @@ profile=os.environ.get('TEST_PROFILE','full')
 assert profile in ('full','fast')
 settings=json.loads((ROOT/'content/settings.json').read_text())
 themes=('roots','hope','editorial','master') if profile=='full' else (settings.get('theme','editorial'),)
+# Disjoint layout shards; the interaction worker has no layout cases.
+if worker=='layout-a' and profile=='full': themes=themes[::2]
+elif worker=='layout-b': 
+    assert profile=='full'
+    themes=themes[1::2]
+elif worker=='interactions': themes=()
 viewports=[(360,800),(768,1024),(1440,1000)] if profile=='full' else [(360,800),(1440,1000)]
-print(f'TEST_PROFILE={profile}; {len(themes)*len(viewports)*len(pages)} page-layout combinations',flush=True)
+print(f'TEST_PROFILE={profile}; worker={worker}; {len(themes)*len(viewports)*len(pages)} page-layout combinations',flush=True)
 def screenshot(page,name):
     if profile=='full': page.screenshot(path=str(OUT/name),full_page=True,animations='disabled')
 def intercept(route):
@@ -379,256 +389,257 @@ try:
         (OUT/'heading-wrap-audit.json').write_text(json.dumps(wrap_audit,ensure_ascii=False,indent=2),encoding='utf-8')
         print(f'PASS: responsive footer and balanced heading rules; {len(wrap_audit)} residual single-word heading lines (see heading-wrap-audit.json)',flush=True)
 
-        # Slider: desktop rotation, paired text/image, persistent pause on manual selection.
-        ctx,page,errors=setup(browser,1440,900)
-        page.clock.install()
-        page.goto(base,wait_until='load')
-        page.mouse.move(2,2)
-        expect(page.locator('.hybrid-controls')).to_be_visible()
-        first=active(page)
-        interval=int(page.locator('.hero-slider').get_attribute('data-interval'))
-        assert 10000<=interval<=20000
-        old_height=page.locator('.hybrid-hero').bounding_box()['height']
-        page.clock.fast_forward(interval+100)
-        assert active(page)!=first, 'Automatic slideshow did not advance'
-        second=active(page)
-        expect(page.locator('.slide-message.is-active')).to_have_attribute('data-message',second)
-        page.get_by_role('button',name='Next slide').click()
-        assert active(page)!=second
-        page.get_by_role('button',name='Previous slide').click()
-        assert active(page)==second
-        expect(page.get_by_role('button',name='Start automatic slideshow')).to_be_visible()
-        page.mouse.move(2,2)
-        page.locator('h1').click()
-        paused=active(page)
-        page.clock.fast_forward(interval+500)
-        assert active(page)==paused
-        page.locator('.slide-tile:visible').first.click()
-        assert active(page)==first
-        expect(page.locator('.slide-message.is-active')).to_have_attribute('data-message',first)
-        assert abs(page.locator('.hybrid-hero').bounding_box()['height']-old_height)<=2
-        page.keyboard.press('ArrowRight')
-        assert active(page)!=first
-        expect(page.locator('.slide-tile').first).to_be_focused()
-        paused=active(page)
-        page.get_by_role('button',name='Start automatic slideshow').click()
-        page.locator('h1').click()
-        page.mouse.move(2,2)
-        page.clock.fast_forward(interval+100)
-        assert active(page)!=paused, 'Slideshow did not resume'
-        config=json.loads((ROOT/'content/settings.json').read_text())
-        if config['impact']:
-            page.locator('.impact-grid').scroll_into_view_if_needed()
-            page.clock.run_for(1200)
-            expect(page.locator('.impact-value').first).to_have_text(str(config['impact'][0]['value']),timeout=4000)
-        # Explicit QA preview remains possible, but bare URLs always use CMS default.
-        default_theme=json.loads((ROOT/'content/settings.json').read_text()).get('theme','editorial')
-        page.goto(base+'?theme=hope')
-        expect(page.locator('body')).to_have_attribute('data-theme','hope')
-        expect(page.locator('.theme-preview')).to_have_count(0)
-        page.goto(base+'?theme=master')
-        expect(page.locator('body')).to_have_attribute('data-theme','master')
-        page.evaluate("sessionStorage.setItem('prathibha-preview-theme','roots')")
-        page.goto(base+'project/')
-        expect(page.locator('body')).to_have_attribute('data-theme',default_theme)
-        page.goto(base)
-        expect(page.locator('body')).to_have_attribute('data-theme',default_theme)
-        expect(page.locator('.theme-preview')).to_have_count(0)
-        expect(page.locator('.hero-quicklinks')).to_be_hidden() if default_theme!='hope' else expect(page.locator('.hero-quicklinks')).to_be_visible()
-        # Search results and gallery filtering.
-        page.goto(base+'search/')
-        page.locator('#site-search').fill('volunteer')
-        expect(page.locator('#results a').first).to_be_visible()
-        assert 'volunteer' in page.locator('#results').inner_text().lower()
-        page.goto(base+'gallery/')
-        page.locator('#gallery-filter').fill('dental')
-        expect(page.locator('.gallery [data-filter]:visible')).to_have_count(1)
-        assert 'dental' in page.locator('.gallery [data-filter]:visible').inner_text().lower()
-        assert not errors,errors
-        ctx.close()
-        print('PASS: automatic rotation, manual navigation, pause/play, CMS default theme and explicit QA preview, search, album filtering')
-        # The real saved CMS entries must be visible in the rendered events list,
-        # including with JavaScript disabled. Compare browser state to static HTML.
-        for scripting in (False,True):
-            ctx=browser.new_context(viewport={'width':390,'height':844},java_script_enabled=scripting)
-            ctx.route('**/*',intercept)
-            page=ctx.new_page()
-            page.goto(base+'events/')
-            # The static HTML and JS use the same IST day, independent of visitor timezone.
-            from datetime import datetime
-            from zoneinfo import ZoneInfo
-            today=datetime.now(ZoneInfo('Asia/Kolkata')).date().isoformat()
-            upcoming=page.locator('.event-upcoming-list .event-list-card')
-            archived=page.locator('.event-past-list .event-list-card')
-            assert upcoming.evaluate_all("(els,today)=>els.every(el=>el.dataset.eventArchived==='false'&&el.dataset.eventDate>=today)",today)
-            assert archived.evaluate_all("(els,today)=>els.every(el=>el.dataset.eventArchived==='true'||el.dataset.eventDate<today)",today)
-            assert page.locator('.no-upcoming').is_visible()==(upcoming.count()==0)
-            assert page.locator('.no-past').is_visible()==(archived.count()==0)
-            for card in upcoming.all(): expect(card).to_be_visible()
+        if worker in ('all','interactions'):
+            # Slider: desktop rotation, paired text/image, persistent pause on manual selection.
+            ctx,page,errors=setup(browser,1440,900)
+            page.clock.install()
+            page.goto(base,wait_until='load')
+            page.mouse.move(2,2)
+            expect(page.locator('.hybrid-controls')).to_be_visible()
+            first=active(page)
+            interval=int(page.locator('.hero-slider').get_attribute('data-interval'))
+            assert 10000<=interval<=20000
+            old_height=page.locator('.hybrid-hero').bounding_box()['height']
+            page.clock.fast_forward(interval+100)
+            assert active(page)!=first, 'Automatic slideshow did not advance'
+            second=active(page)
+            expect(page.locator('.slide-message.is-active')).to_have_attribute('data-message',second)
+            page.get_by_role('button',name='Next slide').click()
+            assert active(page)!=second
+            page.get_by_role('button',name='Previous slide').click()
+            assert active(page)==second
+            expect(page.get_by_role('button',name='Start automatic slideshow')).to_be_visible()
+            page.mouse.move(2,2)
+            page.locator('h1').click()
+            paused=active(page)
+            page.clock.fast_forward(interval+500)
+            assert active(page)==paused
+            page.locator('.slide-tile:visible').first.click()
+            assert active(page)==first
+            expect(page.locator('.slide-message.is-active')).to_have_attribute('data-message',first)
+            assert abs(page.locator('.hybrid-hero').bounding_box()['height']-old_height)<=2
+            page.keyboard.press('ArrowRight')
+            assert active(page)!=first
+            expect(page.locator('.slide-tile').first).to_be_focused()
+            paused=active(page)
+            page.get_by_role('button',name='Start automatic slideshow').click()
+            page.locator('h1').click()
+            page.mouse.move(2,2)
+            page.clock.fast_forward(interval+100)
+            assert active(page)!=paused, 'Slideshow did not resume'
+            config=json.loads((ROOT/'content/settings.json').read_text())
+            if config['impact']:
+                page.locator('.impact-grid').scroll_into_view_if_needed()
+                page.clock.run_for(1200)
+                expect(page.locator('.impact-value').first).to_have_text(str(config['impact'][0]['value']),timeout=4000)
+            # Explicit QA preview remains possible, but bare URLs always use CMS default.
+            default_theme=json.loads((ROOT/'content/settings.json').read_text()).get('theme','editorial')
+            page.goto(base+'?theme=hope')
+            expect(page.locator('body')).to_have_attribute('data-theme','hope')
+            expect(page.locator('.theme-preview')).to_have_count(0)
+            page.goto(base+'?theme=master')
+            expect(page.locator('body')).to_have_attribute('data-theme','master')
+            page.evaluate("sessionStorage.setItem('prathibha-preview-theme','roots')")
+            page.goto(base+'project/')
+            expect(page.locator('body')).to_have_attribute('data-theme',default_theme)
             page.goto(base)
-            active_features=page.locator('.event-feature-card:visible')
-            assert active_features.evaluate_all("(els,today)=>els.every(el=>el.dataset.eventStart<=today&&today<=el.dataset.eventEnd)",today)
-            if active_features.count():
-                expect(page.locator('.upcoming-events')).to_be_visible()
-            no_overflow(page,'real CMS event presentation')
-            ctx.close()
-        print('PASS: actual CMS upcoming and past events visible with and without JavaScript')
-        # Native forms: simulate the approved cross-origin acknowledgement;
-        # no live Google service or real personal data is used in CI.
-        import tempfile, shutil, subprocess, sys
-        from urllib.parse import parse_qs
-        with tempfile.TemporaryDirectory() as folder:
-            fixture=Path(folder)
-            for name in ('content','assets','scripts'):
-                shutil.copytree(ROOT/name,fixture/name)
-            (fixture/'uploads').mkdir()
-            data=json.loads((fixture/'content/settings.json').read_text())
-            endpoint='https://script.google.com/macros/s/CI_fixture/exec'
-            data['website_form_endpoint']=endpoint
-            (fixture/'content/settings.json').write_text(json.dumps(data))
-            subprocess.run([sys.executable,str(fixture/'scripts/build.py')],check=True,capture_output=True)
-            ctx,page,errors=setup(browser,390,844,'reduce')
-            markup=(fixture/'dist/contact/index.html').read_text()
-            page.route(base+'contact/',lambda route:route.fulfill(status=200,content_type='text/html',body=markup))
-            received=[]
-            def acknowledge(route):
-                fields=parse_qs(route.request.post_data or '')
-                received.append(fields)
-                payload=json.dumps({'type':'pratibha-form-result','requestId':fields['request_id'][0],'status':'accepted'})
-                route.fulfill(status=200,content_type='text/html',body='<script>window.parent.postMessage('+payload+',"*")</script>')
-            page.route(endpoint,acknowledge)
-            page.goto(base+'contact/')
-            form=page.locator('.website-form')
-            form.locator('[name="full_name"]').fill('CI fixture')
-            form.locator('[name="email"]').fill('test@example.org')
-            form.locator('[name="message"]').fill('Automated test, not an actual enquiry')
-            form.locator('[name="consent"]').check()
-            form.locator('.website-submit').click()
-            expect(form.locator('.website-form-status')).to_have_text('Thank you! Your details have been received by Pratibha Foundation.')
-            assert len(received)==1 and received[0]['form_kind']==['contact']
-            expect(form.locator('[name="full_name"]')).to_have_value('')
-            assert page.url==base+'contact/'
-            partner_markup=(fixture/'dist/partnerships/index.html').read_text()
-            page.route(base+'partnerships/',lambda route:route.fulfill(status=200,content_type='text/html',body=partner_markup))
-            page.goto(base+'partnerships/')
-            form=page.locator('.website-form')
-            form.locator('[name="organisation"]').fill('CI organisation')
-            form.locator('[name="full_name"]').fill('CI contact')
-            form.locator('[name="email"]').fill('test@example.org')
-            form.locator('[name="phone"]').fill('9426233488')
-            form.locator('[name="partnership_type"]').select_option('Corporate CSR')
-            form.locator('[name="message"]').fill('Automated partnership fixture')
-            form.locator('[name="consent"]').check()
-            form.locator('.website-submit').click()
-            expect(form.locator('.website-form-status')).to_have_text('Thank you! Your details have been received by Pratibha Foundation.')
-            assert len(received)==2 and received[1]['form_kind']==['partnerships']
-            assert received[1]['partnership_type']==['Corporate CSR']
-            expect(form.locator('[name="organisation"]')).to_have_value('')
-            assert page.url==base+'partnerships/'
+            expect(page.locator('body')).to_have_attribute('data-theme',default_theme)
+            expect(page.locator('.theme-preview')).to_have_count(0)
+            expect(page.locator('.hero-quicklinks')).to_be_hidden() if default_theme!='hope' else expect(page.locator('.hero-quicklinks')).to_be_visible()
+            # Search results and gallery filtering.
+            page.goto(base+'search/')
+            page.locator('#site-search').fill('volunteer')
+            expect(page.locator('#results a').first).to_be_visible()
+            assert 'volunteer' in page.locator('#results').inner_text().lower()
+            page.goto(base+'gallery/')
+            page.locator('#gallery-filter').fill('dental')
+            expect(page.locator('.gallery [data-filter]:visible')).to_have_count(1)
+            assert 'dental' in page.locator('.gallery [data-filter]:visible').inner_text().lower()
             assert not errors,errors
             ctx.close()
-        print('PASS: native form submits in place, waits for verified acknowledgement and retains page')
-        # Generated, isolated event fixtures: promotion, date cutoff, archive and dismissal.
-        import tempfile, shutil, subprocess, sys
-        from datetime import datetime, timezone
-        with tempfile.TemporaryDirectory() as folder:
-            fixture=Path(folder)
-            for name in ('content','assets','scripts'):
-                shutil.copytree(ROOT/name,fixture/name)
-            (fixture/'uploads').mkdir()
-            data=json.loads((fixture/'content/events.json').read_text())
-            event={'event_id':'scheduled-fixture','title':'Scheduled fixture','date':'2030-01-02','description':'A test event only.','status':'Published','image':['/uploads/slider-test-education.svg'],'registration_url':'https://example.org/register','registration_deadline':'2030-01-01','promotion_start':'2030-01-01','promotion_end':'2030-01-02','feature_home':True,'feature_slider':True,'announcement_bar':True,'popup':True}
-            data['events']=[event,dict(event,event_id='later-fixture',title='Later fixture',date='2030-01-03',promotion_end='2030-01-03',popup=False)]
-            (fixture/'content/events.json').write_text(json.dumps(data),encoding='utf-8')
-            subprocess.run([sys.executable,str(fixture/'scripts/build.py')],check=True,capture_output=True)
-            markup=(fixture/'dist/index.html').read_text()
-            event_markup=(fixture/'dist/events/index.html').read_text()
-            cases=[(datetime(2029,12,31,18,29,tzinfo=timezone.utc),3,0,0),(datetime(2029,12,31,18,30,tzinfo=timezone.utc),4,2,2),(datetime(2030,1,1,18,30,tzinfo=timezone.utc),4,2,0),(datetime(2030,1,2,18,30,tzinfo=timezone.utc),4,1,0),(datetime(2030,1,3,18,30,tzinfo=timezone.utc),3,0,0)]
-            for moment,count,features,registrations in cases:
-                ctx,page,errors=setup(browser,1440,900,'reduce')
-                page.clock.install(time=moment)
-                page.route(base,lambda route: route.fulfill(status=200,content_type='text/html',body=markup))
-                page.route(base+'events/',lambda route: route.fulfill(status=200,content_type='text/html',body=event_markup))
-                page.goto(base)
-                expect(page.locator('.slide-tile:visible')).to_have_count(count)
-                expect(page.locator('.event-feature-card:visible')).to_have_count(features)
-                expect(page.locator('.event-feature-card .event-register:visible')).to_have_count(registrations)
-                expect(page.locator('.event-announcement:visible')).to_have_count(int(features>0))
-                if features==2:
-                    page.clock.fast_forward(3000)
-                    expect(page.locator('.event-popup[open]')).to_have_count(1)
-                    page.keyboard.press('Escape')
-                    expect(page.locator('.event-popup[open]')).to_have_count(0)
-                    page.reload()
-                    page.clock.fast_forward(3000)
-                    expect(page.locator('.event-popup[open]')).to_have_count(0)
-                    page.locator('.event-dismiss-bar:visible').click()
-                    expect(page.locator('.event-announcement:visible')).to_have_count(1)
-                    page.locator('.event-dismiss-bar:visible').click()
-                    expect(page.locator('.event-announcement:visible')).to_have_count(0)
-                    page.locator('.slide-tile[data-start]:visible').click()
-                    expect(page.locator('.slide-message.is-active h2')).to_have_text('Scheduled fixture')
+            print('PASS: automatic rotation, manual navigation, pause/play, CMS default theme and explicit QA preview, search, album filtering')
+            # The real saved CMS entries must be visible in the rendered events list,
+            # including with JavaScript disabled. Compare browser state to static HTML.
+            for scripting in (False,True):
+                ctx=browser.new_context(viewport={'width':390,'height':844},java_script_enabled=scripting)
+                ctx.route('**/*',intercept)
+                page=ctx.new_page()
                 page.goto(base+'events/')
-                expected_past=2 if count==3 and moment.year==2030 else 1 if features==1 else 0
-                expect(page.locator('.event-past-list .event-list-card')).to_have_count(expected_past)
-                expect(page.locator('.event-upcoming-list .event-list-card')).to_have_count(2-expected_past)
+                # The static HTML and JS use the same IST day, independent of visitor timezone.
+                from datetime import datetime
+                from zoneinfo import ZoneInfo
+                today=datetime.now(ZoneInfo('Asia/Kolkata')).date().isoformat()
+                upcoming=page.locator('.event-upcoming-list .event-list-card')
+                archived=page.locator('.event-past-list .event-list-card')
+                assert upcoming.evaluate_all("(els,today)=>els.every(el=>el.dataset.eventArchived==='false'&&el.dataset.eventDate>=today)",today)
+                assert archived.evaluate_all("(els,today)=>els.every(el=>el.dataset.eventArchived==='true'||el.dataset.eventDate<today)",today)
+                assert page.locator('.no-upcoming').is_visible()==(upcoming.count()==0)
+                assert page.locator('.no-past').is_visible()==(archived.count()==0)
+                for card in upcoming.all(): expect(card).to_be_visible()
+                page.goto(base)
+                active_features=page.locator('.event-feature-card:visible')
+                assert active_features.evaluate_all("(els,today)=>els.every(el=>el.dataset.eventStart<=today&&today<=el.dataset.eventEnd)",today)
+                if active_features.count():
+                    expect(page.locator('.upcoming-events')).to_be_visible()
+                no_overflow(page,'real CMS event presentation')
+                ctx.close()
+            print('PASS: actual CMS upcoming and past events visible with and without JavaScript')
+            # Native forms: simulate the approved cross-origin acknowledgement;
+            # no live Google service or real personal data is used in CI.
+            import tempfile, shutil, subprocess, sys
+            from urllib.parse import parse_qs
+            with tempfile.TemporaryDirectory() as folder:
+                fixture=Path(folder)
+                for name in ('content','assets','scripts'):
+                    shutil.copytree(ROOT/name,fixture/name)
+                (fixture/'uploads').mkdir()
+                data=json.loads((fixture/'content/settings.json').read_text())
+                endpoint='https://script.google.com/macros/s/CI_fixture/exec'
+                data['website_form_endpoint']=endpoint
+                (fixture/'content/settings.json').write_text(json.dumps(data))
+                subprocess.run([sys.executable,str(fixture/'scripts/build.py')],check=True,capture_output=True)
+                ctx,page,errors=setup(browser,390,844,'reduce')
+                markup=(fixture/'dist/contact/index.html').read_text()
+                page.route(base+'contact/',lambda route:route.fulfill(status=200,content_type='text/html',body=markup))
+                received=[]
+                def acknowledge(route):
+                    fields=parse_qs(route.request.post_data or '')
+                    received.append(fields)
+                    payload=json.dumps({'type':'pratibha-form-result','requestId':fields['request_id'][0],'status':'accepted'})
+                    route.fulfill(status=200,content_type='text/html',body='<script>window.parent.postMessage('+payload+',"*")</script>')
+                page.route(endpoint,acknowledge)
+                page.goto(base+'contact/')
+                form=page.locator('.website-form')
+                form.locator('[name="full_name"]').fill('CI fixture')
+                form.locator('[name="email"]').fill('test@example.org')
+                form.locator('[name="message"]').fill('Automated test, not an actual enquiry')
+                form.locator('[name="consent"]').check()
+                form.locator('.website-submit').click()
+                expect(form.locator('.website-form-status')).to_have_text('Thank you! Your details have been received by Pratibha Foundation.')
+                assert len(received)==1 and received[0]['form_kind']==['contact']
+                expect(form.locator('[name="full_name"]')).to_have_value('')
+                assert page.url==base+'contact/'
+                partner_markup=(fixture/'dist/partnerships/index.html').read_text()
+                page.route(base+'partnerships/',lambda route:route.fulfill(status=200,content_type='text/html',body=partner_markup))
+                page.goto(base+'partnerships/')
+                form=page.locator('.website-form')
+                form.locator('[name="organisation"]').fill('CI organisation')
+                form.locator('[name="full_name"]').fill('CI contact')
+                form.locator('[name="email"]').fill('test@example.org')
+                form.locator('[name="phone"]').fill('9426233488')
+                form.locator('[name="partnership_type"]').select_option('Corporate CSR')
+                form.locator('[name="message"]').fill('Automated partnership fixture')
+                form.locator('[name="consent"]').check()
+                form.locator('.website-submit').click()
+                expect(form.locator('.website-form-status')).to_have_text('Thank you! Your details have been received by Pratibha Foundation.')
+                assert len(received)==2 and received[1]['form_kind']==['partnerships']
+                assert received[1]['partnership_type']==['Corporate CSR']
+                expect(form.locator('[name="organisation"]')).to_have_value('')
+                assert page.url==base+'partnerships/'
                 assert not errors,errors
                 ctx.close()
-            # Confirm the full event feature fits narrow screens without overflow.
-            ctx,page,errors=setup(browser,360,800,'reduce')
-            page.clock.install(time=datetime(2030,1,1,12,tzinfo=timezone.utc))
-            page.route(base,lambda route: route.fulfill(status=200,content_type='text/html',body=markup))
+            print('PASS: native form submits in place, waits for verified acknowledgement and retains page')
+            # Generated, isolated event fixtures: promotion, date cutoff, archive and dismissal.
+            import tempfile, shutil, subprocess, sys
+            from datetime import datetime, timezone
+            with tempfile.TemporaryDirectory() as folder:
+                fixture=Path(folder)
+                for name in ('content','assets','scripts'):
+                    shutil.copytree(ROOT/name,fixture/name)
+                (fixture/'uploads').mkdir()
+                data=json.loads((fixture/'content/events.json').read_text())
+                event={'event_id':'scheduled-fixture','title':'Scheduled fixture','date':'2030-01-02','description':'A test event only.','status':'Published','image':['/uploads/slider-test-education.svg'],'registration_url':'https://example.org/register','registration_deadline':'2030-01-01','promotion_start':'2030-01-01','promotion_end':'2030-01-02','feature_home':True,'feature_slider':True,'announcement_bar':True,'popup':True}
+                data['events']=[event,dict(event,event_id='later-fixture',title='Later fixture',date='2030-01-03',promotion_end='2030-01-03',popup=False)]
+                (fixture/'content/events.json').write_text(json.dumps(data),encoding='utf-8')
+                subprocess.run([sys.executable,str(fixture/'scripts/build.py')],check=True,capture_output=True)
+                markup=(fixture/'dist/index.html').read_text()
+                event_markup=(fixture/'dist/events/index.html').read_text()
+                cases=[(datetime(2029,12,31,18,29,tzinfo=timezone.utc),3,0,0),(datetime(2029,12,31,18,30,tzinfo=timezone.utc),4,2,2),(datetime(2030,1,1,18,30,tzinfo=timezone.utc),4,2,0),(datetime(2030,1,2,18,30,tzinfo=timezone.utc),4,1,0),(datetime(2030,1,3,18,30,tzinfo=timezone.utc),3,0,0)]
+                for moment,count,features,registrations in cases:
+                    ctx,page,errors=setup(browser,1440,900,'reduce')
+                    page.clock.install(time=moment)
+                    page.route(base,lambda route: route.fulfill(status=200,content_type='text/html',body=markup))
+                    page.route(base+'events/',lambda route: route.fulfill(status=200,content_type='text/html',body=event_markup))
+                    page.goto(base)
+                    expect(page.locator('.slide-tile:visible')).to_have_count(count)
+                    expect(page.locator('.event-feature-card:visible')).to_have_count(features)
+                    expect(page.locator('.event-feature-card .event-register:visible')).to_have_count(registrations)
+                    expect(page.locator('.event-announcement:visible')).to_have_count(int(features>0))
+                    if features==2:
+                        page.clock.fast_forward(3000)
+                        expect(page.locator('.event-popup[open]')).to_have_count(1)
+                        page.keyboard.press('Escape')
+                        expect(page.locator('.event-popup[open]')).to_have_count(0)
+                        page.reload()
+                        page.clock.fast_forward(3000)
+                        expect(page.locator('.event-popup[open]')).to_have_count(0)
+                        page.locator('.event-dismiss-bar:visible').click()
+                        expect(page.locator('.event-announcement:visible')).to_have_count(1)
+                        page.locator('.event-dismiss-bar:visible').click()
+                        expect(page.locator('.event-announcement:visible')).to_have_count(0)
+                        page.locator('.slide-tile[data-start]:visible').click()
+                        expect(page.locator('.slide-message.is-active h2')).to_have_text('Scheduled fixture')
+                    page.goto(base+'events/')
+                    expected_past=2 if count==3 and moment.year==2030 else 1 if features==1 else 0
+                    expect(page.locator('.event-past-list .event-list-card')).to_have_count(expected_past)
+                    expect(page.locator('.event-upcoming-list .event-list-card')).to_have_count(2-expected_past)
+                    assert not errors,errors
+                    ctx.close()
+                # Confirm the full event feature fits narrow screens without overflow.
+                ctx,page,errors=setup(browser,360,800,'reduce')
+                page.clock.install(time=datetime(2030,1,1,12,tzinfo=timezone.utc))
+                page.route(base,lambda route: route.fulfill(status=200,content_type='text/html',body=markup))
+                page.goto(base)
+                no_overflow(page,'event promotion mobile')
+                page.clock.fast_forward(3000)
+                expect(page.locator('.event-popup[open]')).to_have_count(1)
+                no_overflow(page,'event popup mobile')
+                page.get_by_role('button',name='Close event announcement').click()
+                expect(page.locator('.event-popup[open]')).to_have_count(0)
+                assert not errors,errors
+                ctx.close()
+            print('PASS: unified event surfaces, IST deadlines, archive, modal session dismissal and mobile layout')
+            # No JavaScript: permanent first message and programme links remain available.
+            ctx=browser.new_context(viewport={'width':360,'height':800},java_script_enabled=False)
+            page=ctx.new_page()
             page.goto(base)
-            no_overflow(page,'event promotion mobile')
-            page.clock.fast_forward(3000)
-            expect(page.locator('.event-popup[open]')).to_have_count(1)
-            no_overflow(page,'event popup mobile')
-            page.get_by_role('button',name='Close event announcement').click()
-            expect(page.locator('.event-popup[open]')).to_have_count(0)
+            expect(page.locator('.slide-message.is-active h2')).to_be_visible()
+            expect(page.locator('.program .more')).to_have_count(3)
+            expect(page.locator('.hybrid-controls')).to_be_hidden()
+            ctx.close()
+            # Mobile menu keyboard and navigation.
+            ctx,page,errors=setup(browser,390,844,'reduce')
+            page.goto(base)
+            menu=page.locator('.menu')
+            expect(menu).to_be_visible()
+            expect(menu).to_have_attribute('aria-expanded','false')
+            menu.click()
+            expect(menu).to_have_attribute('aria-expanded','true')
+            expect(page.locator('#navigation')).to_be_visible()
+            page.keyboard.press('Escape')
+            expect(menu).to_have_attribute('aria-expanded','false')
+            menu.click()
+            page.locator('#navigation').get_by_role('link',name='Our work').click()
+            expect(page.locator('main h1')).to_have_text('Our programmes')
+            no_overflow(page,'mobile programme page')
+            page.goto(base)
+            expect(page.get_by_role('button',name='Start automatic slideshow')).to_be_visible()
             assert not errors,errors
             ctx.close()
-        print('PASS: unified event surfaces, IST deadlines, archive, modal session dismissal and mobile layout')
-        # No JavaScript: permanent first message and programme links remain available.
-        ctx=browser.new_context(viewport={'width':360,'height':800},java_script_enabled=False)
-        page=ctx.new_page()
-        page.goto(base)
-        expect(page.locator('.slide-message.is-active h2')).to_be_visible()
-        expect(page.locator('.program .more')).to_have_count(3)
-        expect(page.locator('.hybrid-controls')).to_be_hidden()
-        ctx.close()
-        # Mobile menu keyboard and navigation.
-        ctx,page,errors=setup(browser,390,844,'reduce')
-        page.goto(base)
-        menu=page.locator('.menu')
-        expect(menu).to_be_visible()
-        expect(menu).to_have_attribute('aria-expanded','false')
-        menu.click()
-        expect(menu).to_have_attribute('aria-expanded','true')
-        expect(page.locator('#navigation')).to_be_visible()
-        page.keyboard.press('Escape')
-        expect(menu).to_have_attribute('aria-expanded','false')
-        menu.click()
-        page.locator('#navigation').get_by_role('link',name='Our work').click()
-        expect(page.locator('main h1')).to_have_text('Our programmes')
-        no_overflow(page,'mobile programme page')
-        page.goto(base)
-        expect(page.get_by_role('button',name='Start automatic slideshow')).to_be_visible()
-        assert not errors,errors
-        ctx.close()
-        # Mobile manual by default even without reduced motion.
-        ctx,page,errors=setup(browser,390,844)
-        page.clock.install()
-        page.goto(base)
-        expect(page.get_by_role('button',name='Start automatic slideshow')).to_be_visible()
-        first=active(page)
-        page.clock.fast_forward(25000)
-        assert active(page)==first
-        page.locator('.hybrid-hero').evaluate("""el=>{for(const [type,x,y] of [['touchstart',260,200],['touchend',90,205]]){const event=new Event(type,{bubbles:true});Object.defineProperty(event,'changedTouches',{value:[{clientX:x,clientY:y}]});el.dispatchEvent(event);}}""")
-        assert active(page)!=first
-        expect(page.locator('.slide-message.is-active')).to_have_attribute('data-message',active(page))
-        assert not errors,errors
-        ctx.close()
-        print('PASS: mobile navigation, manual rotation, swipe and reduced motion')
+            # Mobile manual by default even without reduced motion.
+            ctx,page,errors=setup(browser,390,844)
+            page.clock.install()
+            page.goto(base)
+            expect(page.get_by_role('button',name='Start automatic slideshow')).to_be_visible()
+            first=active(page)
+            page.clock.fast_forward(25000)
+            assert active(page)==first
+            page.locator('.hybrid-hero').evaluate("""el=>{for(const [type,x,y] of [['touchstart',260,200],['touchend',90,205]]){const event=new Event(type,{bubbles:true});Object.defineProperty(event,'changedTouches',{value:[{clientX:x,clientY:y}]});el.dispatchEvent(event);}}""")
+            assert active(page)!=first
+            expect(page.locator('.slide-message.is-active')).to_have_attribute('data-message',active(page))
+            assert not errors,errors
+            ctx.close()
+            print('PASS: mobile navigation, manual rotation, swipe and reduced motion')
         browser.close()
 except Exception:
     # Collect a failure screenshot even on fast runs when the current page is still open.
