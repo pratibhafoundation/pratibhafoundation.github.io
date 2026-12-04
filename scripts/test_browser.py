@@ -34,8 +34,20 @@ elif worker=='layout-b':
 elif worker=='interactions': themes=()
 viewports=[(360,800),(768,1024),(1440,1000)] if profile=='full' else [(360,800),(1440,1000)]
 print(f'TEST_PROFILE={profile}; worker={worker}; {len(themes)*len(viewports)*len(pages)} page-layout combinations',flush=True)
+# Screenshots are visual review evidence, not pixel-baseline assertions.
+# One full-page image per navigation, with lightweight aliases in a manifest.
+# Keep full resolution and use JPEG for photo-heavy pages; failures remain PNG.
+review_captures={}
+review_aliases={}
 def screenshot(page,name):
-    if profile=='full': page.screenshot(path=str(OUT/name),full_page=True,animations='disabled')
+    if profile!='full': return
+    viewport=page.viewport_size
+    key=(page.url,viewport['width'],viewport['height'])
+    target=Path(name).with_suffix('.jpg').name
+    if key not in review_captures:
+        page.screenshot(path=str(OUT/target),full_page=True,animations='disabled',type='jpeg',quality=85)
+        review_captures[key]=target
+    review_aliases[name]=review_captures[key]
 def intercept(route):
     if urlsplit(route.request.url).hostname=='127.0.0.1': route.continue_()
     else: route.abort()
@@ -389,6 +401,10 @@ try:
                 ctx.close()
             print('PASS: '+theme+' at '+', '.join(str(w) for w,h in viewports)+' pixels, all '+str(len(pages))+' pages',flush=True)
         (OUT/'heading-wrap-audit.json').write_text(json.dumps(wrap_audit,ensure_ascii=False,indent=2),encoding='utf-8')
+        (OUT/'visual-review-manifest.json').write_text(json.dumps(review_aliases,indent=2,sort_keys=True),encoding='utf-8')
+        assert set(review_aliases.values())==set(review_captures.values())
+        assert all((OUT/name).is_file() for name in review_captures.values())
+        print(f'Visual review: {len(review_captures)} unique full-page images for {len(review_aliases)} requested views',flush=True)
         print(f'PASS: responsive footer and balanced heading rules; {len(wrap_audit)} residual single-word heading lines (see heading-wrap-audit.json)',flush=True)
 
         if worker in ('all','interactions'):
